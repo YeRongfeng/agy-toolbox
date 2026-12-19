@@ -1,0 +1,11 @@
+{
+  "agy-toolbox-zh-check": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/session-check.mjs",
+        "timeout": 4
+      }
+    ]
+  }
+}

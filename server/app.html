@@ -1,0 +1,2409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AGY 维护中心</title>
+  <style>
+    :root {
+      --bg-page: var(--color-background-primary, #f7f8fa);
+      --bg-card: var(--color-background-secondary, #ffffff);
+      --bg-subtle: var(--color-background-tertiary, #f1f3f6);
+      --bg-hover: rgba(128, 134, 148, 0.08);
+      --text-main: var(--color-text-primary, #1b1f24);
+      --text-muted: var(--color-text-secondary, #5f6672);
+      --text-faint: var(--color-text-tertiary, #848c99);
+      --border: var(--color-border-primary, rgba(27, 31, 36, 0.11));
+      --border-strong: var(--color-border-secondary, rgba(27, 31, 36, 0.2));
+      --accent: var(--color-ring-primary, #2563eb);
+      --accent-soft: rgba(37, 99, 235, 0.11);
+      --accent-text: #1d4ed8;
+      --ok: #15803d;
+      --ok-bg: rgba(21, 128, 61, 0.11);
+      --warn: #b45309;
+      --warn-bg: rgba(217, 119, 6, 0.13);
+      --err: #b91c1c;
+      --err-bg: rgba(220, 38, 38, 0.11);
+      --font-ui: var(--font-sans, "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif);
+      --font-code: var(--font-mono, ui-monospace, "Cascadia Code", Consolas, monospace);
+      --radius-lg: 12px;
+      --radius-md: 8px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: var(--color-background-primary, #13161b);
+      --bg-card: var(--color-background-secondary, #1b1f27);
+      --bg-subtle: var(--color-background-tertiary, #232833);
+      --bg-hover: rgba(255, 255, 255, 0.06);
+      --text-main: var(--color-text-primary, #e6eaf2);
+      --text-muted: var(--color-text-secondary, #9aa4b2);
+      --text-faint: var(--color-text-tertiary, #737e8f);
+      --border: var(--color-border-primary, rgba(255, 255, 255, 0.1));
+      --border-strong: var(--color-border-secondary, rgba(255, 255, 255, 0.18));
+      --accent: var(--color-ring-primary, #60a5fa);
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --accent-text: #93c5fd;
+      --ok: #4ade80;
+      --ok-bg: rgba(74, 222, 128, 0.13);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.14);
+      --err: #f87171;
+      --err-bg: rgba(248, 113, 113, 0.14);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 940px;
+      margin: 0 auto;
+      padding: 14px 14px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 顶部栏 */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 徽标 */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.45;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .pill-ok { background: var(--ok-bg); color: var(--ok); }
+    .pill-warn { background: var(--warn-bg); color: var(--warn); }
+    .pill-err { background: var(--err-bg); color: var(--err); }
+    .pill-accent { background: var(--accent-soft); color: var(--accent-text); }
+    .pill-neutral { background: var(--bg-subtle); color: var(--text-muted); border-color: var(--border); }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .dot-pulse { animation: pulse 1.5s infinite ease-in-out; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* 按钮 */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 550;
+      padding: 6px 11px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+    }
+    html[data-theme="dark"] .btn-primary {
+      color: #0b1220;
+      font-weight: 650;
+    }
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      background: var(--accent);
+    }
+
+    .btn-soft {
+      background: var(--accent-soft);
+      border-color: transparent;
+      color: var(--accent-text);
+    }
+    .btn-soft:hover:not(:disabled) {
+      filter: brightness(0.96);
+      border-color: var(--accent);
+    }
+
+    .btn-warn {
+      background: var(--warn-bg);
+      border-color: transparent;
+      color: var(--warn);
+    }
+    .btn-warn:hover:not(:disabled) { border-color: var(--warn); }
+
+    .btn-danger {
+      background: var(--err-bg);
+      border-color: var(--err);
+      color: var(--err);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border);
+      color: var(--text-main);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 11.5px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-xs {
+      padding: 2px 7px;
+      font-size: 11px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* 加载条 */
+    .busy-bar {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: var(--radius-md);
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      font-size: 12px;
+      font-weight: 550;
+    }
+    .busy-bar.visible { display: flex; }
+
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      animation: spin 0.75s linear infinite;
+      flex-shrink: 0;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 消息条 */
+    .notice {
+      display: none;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .notice.visible { display: flex; }
+    .notice-ok { background: var(--ok-bg); border-color: rgba(21, 128, 61, 0.28); color: var(--ok); }
+    .notice-warn { background: var(--warn-bg); border-color: rgba(217, 119, 6, 0.3); color: var(--warn); }
+    .notice-err { background: var(--err-bg); border-color: rgba(220, 38, 38, 0.3); color: var(--err); }
+    .notice-info { background: var(--accent-soft); border-color: rgba(37, 99, 235, 0.25); color: var(--accent-text); }
+
+    .notice-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      padding: 0 2px;
+      opacity: 0.75;
+    }
+    .notice-close:hover { opacity: 1; }
+
+    /* 卡片 */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-body[hidden] {
+      display: none !important;
+    }
+
+    .card-title-wrap {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 650;
+    }
+
+    /* 已归档会话 */
+    .shell[data-view="archived"] .toolbox-only,
+    .shell[data-view="archived"] #sec-archived,
+    .shell[data-view="archived"] #log-card { display: none; }
+    #archived-search { flex: 1 1 210px; min-width: 0; }
+    .archive-tip, #archive-feedback {
+      font-size: 12px;
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+    .archive-tip {
+      background: var(--bg-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+    }
+    #archive-feedback:empty { display: none; }
+    #archive-feedback[data-kind="ok"] { color: var(--ok); }
+    #archive-feedback[data-kind="err"] { color: var(--err); }
+    #archived-list { max-height: 420px; overflow-y: auto; }
+    .shell[data-view="archived"] #archived-list { max-height: none; }
+    .archive-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+    }
+    .archive-info { flex: 1 1 150px; min-width: 0; overflow-wrap: anywhere; }
+    .archive-title { font-weight: 600; }
+    .archive-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 7px;
+      margin-top: 3px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .archive-meta code { font-family: var(--font-code); }
+    .archive-meta .pill { white-space: normal; max-width: 100%; }
+    @media (max-width: 500px) {
+      .shell { padding: 8px; gap: 8px; }
+      .topbar, #card-archived { padding: 10px; }
+      #archived-search { flex-basis: 100%; }
+      #card-archived .actions-row .btn { flex: 1 1 auto; }
+    }
+
+    /* 关键指标栅格 */
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+    }
+
+    .kv-box {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .kv-label { font-size: 11px; color: var(--text-muted); }
+    .kv-val { font-size: 12.5px; font-weight: 600; word-break: break-word; }
+    .kv-sub { font-size: 11px; color: var(--text-faint); font-family: var(--font-code); word-break: break-all; }
+
+    .actions-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    /* 排队横幅 */
+    .queue-banner {
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(37, 99, 235, 0.35);
+      background: var(--accent-soft);
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .queue-body {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      flex: 1 1 220px;
+      min-width: 0;
+    }
+
+    .queue-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 650;
+      color: var(--accent-text);
+      font-size: 12.5px;
+    }
+
+    .queue-desc { font-size: 12px; color: var(--text-main); }
+
+    .last-apply-line {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border-radius: var(--radius-sm);
+      padding: 6px 9px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* 插件列表 */
+    .plugin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .plugin-row {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding: 9px 11px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .plugin-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .plugin-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1 1 220px;
+    }
+
+    .plugin-name-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .plugin-name {
+      font-weight: 650;
+      font-size: 12.5px;
+      font-family: var(--font-code);
+    }
+
+    .plugin-role { font-size: 11.5px; color: var(--text-muted); }
+
+    .plugin-meta {
+      font-size: 11px;
+      color: var(--text-faint);
+      font-family: var(--font-code);
+      word-break: break-word;
+    }
+
+    .plugin-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .inline-confirm {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: var(--warn-bg);
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--warn);
+    }
+
+    /* 添加 / 编辑插件表单抽屉 */
+    .editor-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--accent);
+    }
+    .editor-box.open { display: flex; }
+
+    .editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .editor-title { font-weight: 650; font-size: 12.5px; color: var(--accent-text); }
+
+    .probe-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      padding: 8px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px dashed var(--border-strong);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 8px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--accent);
+    }
+    .input.mono, .textarea.mono {
+      font-family: var(--font-code);
+      font-size: 11.5px;
+    }
+    .textarea {
+      min-height: 58px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
+    .check-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-main);
+    }
+    .check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+
+    details.adv-box {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      padding: 7px 9px;
+    }
+    details.adv-box summary {
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      user-select: none;
+    }
+    details.adv-box[open] summary { margin-bottom: 8px; }
+
+    .hidden-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* 双栏 */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    @media (min-width: 780px) {
+      .split-grid {
+        grid-template-columns: 1fr 1.25fr;
+        align-items: start;
+      }
+    }
+
+    /* 快捷方式列表 */
+    .shortcut-item {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .shortcut-name { font-weight: 600; }
+    .shortcut-path { font-size: 11px; color: var(--text-faint); font-family: var(--font-code); word-break: break-all; }
+
+    /* 内存表 */
+    .stat-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .stat-cell {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 7px 9px;
+    }
+    .stat-cell .kv-val { font-family: var(--font-code); font-size: 13px; }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { padding: 5px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: var(--bg-subtle); color: var(--text-muted); font-weight: 600; font-size: 11px; }
+    tr:last-child td { border-bottom: none; }
+    td.num, th.num { text-align: right; font-family: var(--font-code); }
+
+    .empty-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--bg-subtle);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      text-align: center;
+    }
+
+    /* 日志区 */
+    .log-pre {
+      margin: 0;
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-code);
+      font-size: 11px;
+      line-height: 1.5;
+      color: var(--text-main);
+      max-height: 210px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .footnote { font-size: 11px; color: var(--text-faint); }
+  </style>
+</head>
+<body>
+  <div class="shell" id="app">
+    <!-- 顶部总览 -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 6v6c0 5.1 3.4 9.6 8 11 4.6-1.4 8-5.9 8-11V6l-8-4Z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <span class="brand-title" id="view-title">AGY 维护中心</span>
+            <span id="host-badge" class="pill pill-neutral toolbox-only">加载中…</span>
+          </div>
+          <span id="checked-at" class="brand-sub toolbox-only">声明式插件注册表 · 零常驻轮询</span>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-sm btn-soft" id="btn-view" type="button">已归档会话</button>
+        <button class="btn btn-sm toolbox-only" id="btn-refresh-local" type="button">刷新本地</button>
+        <button class="btn btn-sm btn-primary toolbox-only" id="btn-check-remote" type="button">联网检查全部更新</button>
+      </div>
+    </header>
+
+    <!-- 进行中提示 -->
+    <div id="busy-bar" class="busy-bar" role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="busy-text">正在执行…</span>
+    </div>
+
+    <!-- 结果提示条 -->
+    <div id="notice" class="notice" role="alert">
+      <div id="notice-text"></div>
+      <button class="notice-close" id="notice-close" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <!-- 卡片 1：中文汉化 -->
+    <section class="card toolbox-only" aria-labelledby="sec-zh">
+      <div class="card-head">
+        <div class="card-title-wrap">
+          <h2 class="card-title" id="sec-zh">中文汉化一键管理</h2>
+          <span id="zh-state-pill" class="pill pill-neutral">--</span>
+        </div>
+        <span class="footnote">源：Antigravity-Chinese-Localization</span>
+      </div>
+
+      <div id="zh-queue-slot"></div>
+      <div id="zh-last-apply-slot"></div>
+      <div id="zh-kv" class="kv-grid"></div>
+
+      <div class="actions-row">
+        <button class="btn btn-soft" id="btn-zh-download" type="button">检查并下载匹配汉化</button>
+        <button class="btn btn-primary" id="btn-zh-apply" type="button">排队替换汉化（退出即生效）</button>
+        <button class="btn btn-warn" id="btn-zh-restore" type="button">一键还原英文原版</button>
+      </div>
+      <div class="footnote">
+        严格核对客户端精确版本防白屏、双重校验 SHA-256；排队后绝不强杀进程，待你正常完全退出后自动替换并经带调试参数的快捷方式重开。
+      </div>
+    </section>
+
+    <section class="card" id="card-archived" aria-labelledby="sec-archived">
+      <div class="card-head">
+        <div class="card-title-wrap">
+          <h2 class="card-title" id="sec-archived">已归档会话恢复</h2>
+          <span id="archived-count" class="pill pill-accent">尚未同步</span>
+        </div>
+        <div class="toolbar">
+          <span class="footnote" id="archived-time"></span>
+          <button class="btn btn-sm toolbox-only" id="btn-archived-toggle" type="button" aria-expanded="false" aria-controls="archived-body">展开</button>
+        </div>
+      </div>
+      <div id="archived-body" class="card-body" hidden>
+        <div class="actions-row">
+          <input class="input" type="search" id="archived-search" placeholder="按标题或会话 ID 筛选…" aria-label="按标题或会话 ID 筛选" />
+          <button class="btn" id="btn-archived-refresh" type="button">刷新本地缓存</button>
+          <button class="btn btn-primary" id="btn-archived-sync" type="button">同步最新列表</button>
+        </div>
+        <div class="archive-tip" id="archived-tip" hidden>当前为全屏视图（宿主限制无法直接发消息）；请点击右上角辅助栏「+ → 已归档会话」打开侧栏即可一键同步与恢复，或点击下方「复制恢复指令」贴到任意对话中执行。</div>
+        <div id="archive-feedback" role="status" aria-live="polite"></div>
+        <div id="archived-list"></div>
+      </div>
+    </section>
+
+    <!-- 卡片 2：接口化插件注册表与更新 -->
+    <section class="card toolbox-only" id="card-plugins" aria-labelledby="sec-plugins">
+      <div class="card-head">
+        <div class="card-title-wrap">
+          <h2 class="card-title" id="sec-plugins">插件注册表与一键更新</h2>
+          <span id="plugins-pill" class="pill pill-neutral">--</span>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-sm" id="btn-add-plugin" type="button">+ 添加插件</button>
+          <button class="btn btn-sm btn-soft" id="btn-update-all" type="button">一键更新全部</button>
+          <button class="btn btn-sm" id="btn-plugins-toggle" type="button" aria-expanded="false" aria-controls="plugins-body">展开</button>
+        </div>
+      </div>
+
+      <div id="plugins-body" class="card-body" hidden>
+      <!-- 内联新增 / 配置抽屉 -->
+      <div id="plugin-editor" class="editor-box">
+        <div class="editor-head">
+          <span id="ed-title" class="editor-title">添加新插件到维护中心</span>
+          <button class="btn btn-xs btn-ghost" id="btn-ed-close" type="button">关闭</button>
+        </div>
+
+        <div class="probe-row">
+          <input class="input mono" id="ed-probe-repo" style="flex: 1 1 180px;" placeholder="GitHub 仓库（如 owner/repo）" />
+          <input class="input mono" id="ed-probe-dir" style="flex: 1 1 180px;" placeholder="可选：本地目录（如 ~/my-plugin）" />
+          <button class="btn btn-sm btn-soft" id="btn-ed-probe" type="button">自动探测填充</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="ed-id">插件 ID（必填，小写英文/数字/-）</label>
+            <input class="input mono" id="ed-id" placeholder="例如 my-plugin" />
+          </div>
+          <div class="field">
+            <label for="ed-name">显示名称</label>
+            <input class="input" id="ed-name" placeholder="留空默认同 ID" />
+          </div>
+          <div class="field">
+            <label for="ed-role">用途备注</label>
+            <input class="input" id="ed-role" placeholder="例如：本地记忆 / HUD / MCP 服务" />
+          </div>
+          <div class="field">
+            <label for="ed-repo">GitHub 仓库（owner/repo）</label>
+            <input class="input mono" id="ed-repo" placeholder="例如 maxLWS/agy-memory" />
+          </div>
+          <div class="field">
+            <label for="ed-branch">分支</label>
+            <input class="input mono" id="ed-branch" value="main" />
+          </div>
+          <div class="field">
+            <label for="ed-updater-type">更新策略驱动</label>
+            <select class="select" id="ed-updater-type">
+              <option value="git_pull">git_pull（插件目录直接 git pull）</option>
+              <option value="repo_pull_and_run">repo_pull_and_run（本地仓拉取 + 运行安装脚本）</option>
+              <option value="clone_and_run">clone_and_run（临时克隆仓库 + 运行安装脚本）</option>
+              <option value="command">command（仅执行自定义更新命令）</option>
+              <option value="readonly">readonly（仅监测版本，不写入更新）</option>
+            </select>
+          </div>
+          <div class="field full" id="ed-repodir-wrap">
+            <label for="ed-repodir">本地仓库目录（支持 ~ 或 {pluginsDir}）</label>
+            <input class="input mono" id="ed-repodir" placeholder="例如 ~/.gemini/config/plugins/my-plugin 或 ~/my-repo" />
+          </div>
+          <div class="field full" id="ed-cmds-wrap">
+            <label for="ed-post-cmds">安装 / 后置命令（支持 JSON 数组或每行一条命令；占位符：{repoDir}、{pluginsDir}、{pythonFromMcp:名称}、{envFromMcp:名称:键}）</label>
+            <textarea class="textarea mono" id="ed-post-cmds" placeholder='例如：node "{repoDir}/scripts/install.mjs" install'></textarea>
+          </div>
+          <div class="field full" id="ed-verify-wrap">
+            <label for="ed-verify-cmd">可选自检命令（例如 doctor 或单元测试）</label>
+            <input class="input mono" id="ed-verify-cmd" placeholder='例如：node "{pluginsDir}/agy-memory/scripts/install.mjs" doctor' />
+          </div>
+        </div>
+
+        <details class="adv-box" id="ed-adv-box">
+          <summary>版本探测高级配置（默认读取 plugin.json 的 version 字段）</summary>
+          <div class="form-grid">
+            <div class="field">
+              <label for="ed-vs-type">版本探测类型</label>
+              <select class="select" id="ed-vs-type">
+                <option value="json">json（JSON 文件字段）</option>
+                <option value="regex">regex（正则提取，如 server.py）</option>
+                <option value="git_sha">git_sha（仅比对 Git 提交）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ed-vs-local">本地版本文件路径</label>
+              <input class="input mono" id="ed-vs-local" placeholder="~/.gemini/config/plugins/<id>/plugin.json" />
+            </div>
+            <div class="field">
+              <label for="ed-vs-remote">远端版本文件路径（仓库内相对路径）</label>
+              <input class="input mono" id="ed-vs-remote" placeholder="plugin.json 或 mcp/server.py" />
+            </div>
+            <div class="field">
+              <label for="ed-vs-expr">JSON 字段名 / 正则表达式（带捕获组）</label>
+              <input class="input mono" id="ed-vs-expr" placeholder='version 或 SERVER_VERSION\s*=\s*["\x27]([^"\x27]+)["\x27]' />
+            </div>
+          </div>
+        </details>
+
+        <div class="check-row">
+          <label class="check-item">
+            <input type="checkbox" id="ed-patch-protected" />
+            <span>本地补丁保护（保留版本监测，禁止直接覆盖）</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="ed-confirm" />
+            <span>更新前二次确认</span>
+          </label>
+          <label class="check-item">
+            <input type="checkbox" id="ed-exclude-all" />
+            <span>排除在「一键更新全部」之外</span>
+          </label>
+        </div>
+
+        <div class="field" id="ed-patch-note-wrap" style="display:none;">
+          <label for="ed-patch-note">本地补丁说明（展示在卡片上提醒合并）</label>
+          <input class="input" id="ed-patch-note" placeholder="例如：含本地自定义补丁，升级需先三方合并" />
+        </div>
+
+        <div class="field" id="ed-warn-wrap" style="display:none;">
+          <label for="ed-warn-text">二次确认提示语</label>
+          <input class="input" id="ed-warn-text" placeholder="请确认当前无正在运行的任务后再继续更新。" />
+        </div>
+
+        <div class="actions-row">
+          <button class="btn btn-primary btn-sm" id="btn-ed-save" type="button">保存到注册表</button>
+          <button class="btn btn-sm" id="btn-ed-cancel" type="button">取消</button>
+        </div>
+      </div>
+
+      <div id="plugin-list" class="plugin-list"></div>
+      <div id="hidden-auto-slot"></div>
+
+      <div class="footnote" id="registry-footnote">
+        自动扫描 ~/.gemini/config/plugins/ 并融合 registry.json 声明配置；拉取走 Windows 原生 schannel TLS 且免 GitHub API 匿名限流。
+      </div>
+      </div>
+    </section>
+
+    <!-- 卡片 3 & 4：快捷方式 CDP + 内存快检 -->
+    <div class="split-grid toolbox-only">
+      <section class="card" aria-labelledby="sec-cdp">
+        <div class="card-head">
+          <div class="card-title-wrap">
+            <h2 class="card-title" id="sec-cdp">快捷方式 CDP 参数</h2>
+            <span id="cdp-pill" class="pill pill-neutral">--</span>
+          </div>
+          <button class="btn btn-sm" id="btn-fix-cdp" type="button">修复快捷方式</button>
+        </div>
+        <div id="cdp-list" class="plugin-list"></div>
+        <div class="footnote">
+          确保桌面 / 开始菜单快捷方式保留仅本机回环调试参数（供 agy-capsule 等需要本机 CDP 的插件使用）。
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="sec-res">
+        <div class="card-head">
+          <div class="card-title-wrap">
+            <h2 class="card-title" id="sec-res">内存与进程快检</h2>
+            <span id="res-pill" class="pill pill-neutral">按需采样</span>
+          </div>
+          <button class="btn btn-sm btn-soft" id="btn-res-snap" type="button">立即快检</button>
+        </div>
+        <div id="res-body">
+          <div class="empty-hint">
+            平时零后台轮询；点击「立即快检」采样当前 Antigravity 核心进程与插件实时内存占用。
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 底部操作日志 -->
+    <section class="card" id="log-card" style="display:none;" aria-labelledby="sec-log">
+      <div class="card-head">
+        <div class="card-title-wrap">
+          <h2 class="card-title" id="sec-log">最近操作日志</h2>
+          <span id="log-meta" class="footnote"></span>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-sm" id="btn-log-toggle" type="button">收起</button>
+          <button class="btn btn-sm" id="btn-log-clear" type="button">清空</button>
+        </div>
+      </div>
+      <pre id="log-pre" class="log-pre"></pre>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PROTOCOL_VERSION = '2026-01-26';
+      const INIT_ID = 1;
+      const IS_EMBEDDED = window.parent && window.parent !== window;
+
+      let parentOrigin = '*';
+      let nextRpcId = 2;
+      let hostInitialized = false;
+      let canSendMessage = false;
+      let receivedInitialToolResult = false;
+      const pendingCalls = new Map();
+
+      const STRATEGY_LABEL = {
+        git_pull: 'Git 拉取',
+        repo_pull_and_run: '仓拉+脚本',
+        clone_and_run: '克隆安装',
+        command: '自定义命令',
+        readonly: '只读监测'
+      };
+
+      const state = {
+        viewMode: 'toolbox',
+        archived: { syncedAt: null, totalConversations: null, items: [] },
+        archiveRequest: null,
+        status: null,
+        snapshot: null,
+        busy: false,
+        busyText: '',
+        restoreConfirmTimer: null,
+        restoreConfirmArmed: false,
+        confirmUpdateId: null,
+        confirmRemoveId: null,
+        editorOpen: false,
+        editorEditMode: false,
+        logs: [],
+        logCollapsed: false,
+        archivedCollapsed: true,
+        pluginsCollapsed: true
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        btnView: $('btn-view'),
+        archivedBody: $('archived-body'),
+        btnArchivedToggle: $('btn-archived-toggle'),
+        archivedSearch: $('archived-search'),
+        archivedList: $('archived-list'),
+        archivedRefresh: $('btn-archived-refresh'),
+        archivedSync: $('btn-archived-sync'),
+        pluginsBody: $('plugins-body'),
+        btnPluginsToggle: $('btn-plugins-toggle'),
+        hostBadge: $('host-badge'),
+        checkedAt: $('checked-at'),
+        busyBar: $('busy-bar'),
+        busyText: $('busy-text'),
+        notice: $('notice'),
+        noticeText: $('notice-text'),
+        noticeClose: $('notice-close'),
+        zhStatePill: $('zh-state-pill'),
+        zhQueueSlot: $('zh-queue-slot'),
+        zhLastApplySlot: $('zh-last-apply-slot'),
+        zhKv: $('zh-kv'),
+        pluginsPill: $('plugins-pill'),
+        pluginList: $('plugin-list'),
+        hiddenAutoSlot: $('hidden-auto-slot'),
+        cdpPill: $('cdp-pill'),
+        cdpList: $('cdp-list'),
+        resPill: $('res-pill'),
+        resBody: $('res-body'),
+        logCard: $('log-card'),
+        logMeta: $('log-meta'),
+        logPre: $('log-pre'),
+        btnRefreshLocal: $('btn-refresh-local'),
+        btnCheckRemote: $('btn-check-remote'),
+        btnZhDownload: $('btn-zh-download'),
+        btnZhApply: $('btn-zh-apply'),
+        btnZhRestore: $('btn-zh-restore'),
+        btnAddPlugin: $('btn-add-plugin'),
+        btnUpdateAll: $('btn-update-all'),
+        btnFixCdp: $('btn-fix-cdp'),
+        btnResSnap: $('btn-res-snap'),
+        btnLogToggle: $('btn-log-toggle'),
+        btnLogClear: $('btn-log-clear'),
+        // Editor refs
+        editor: $('plugin-editor'),
+        edTitle: $('ed-title'),
+        edProbeRepo: $('ed-probe-repo'),
+        edProbeDir: $('ed-probe-dir'),
+        btnEdProbe: $('btn-ed-probe'),
+        btnEdClose: $('btn-ed-close'),
+        btnEdSave: $('btn-ed-save'),
+        btnEdCancel: $('btn-ed-cancel'),
+        edId: $('ed-id'),
+        edName: $('ed-name'),
+        edRole: $('ed-role'),
+        edRepo: $('ed-repo'),
+        edBranch: $('ed-branch'),
+        edUpdaterType: $('ed-updater-type'),
+        edRepoDirWrap: $('ed-repodir-wrap'),
+        edRepoDir: $('ed-repodir'),
+        edCmdsWrap: $('ed-cmds-wrap'),
+        edPostCmds: $('ed-post-cmds'),
+        edVerifyWrap: $('ed-verify-wrap'),
+        edVerifyCmd: $('ed-verify-cmd'),
+        edAdvBox: $('ed-adv-box'),
+        edVsType: $('ed-vs-type'),
+        edVsLocal: $('ed-vs-local'),
+        edVsRemote: $('ed-vs-remote'),
+        edVsExpr: $('ed-vs-expr'),
+        edPatchProtected: $('ed-patch-protected'),
+        edPatchNoteWrap: $('ed-patch-note-wrap'),
+        edPatchNote: $('ed-patch-note'),
+        edConfirm: $('ed-confirm'),
+        edExcludeAll: $('ed-exclude-all'),
+        edWarnWrap: $('ed-warn-wrap'),
+        edWarnText: $('ed-warn-text')
+      };
+
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function fmtTime(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function fmtDateTime(iso) {
+        if (!iso) return '';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function applyHostContext(ctx) {
+        if (!ctx || typeof ctx !== 'object') return;
+        const theme = ctx.theme === 'dark' ? 'dark' : (ctx.theme === 'light' ? 'light' : null);
+        if (theme) document.documentElement.setAttribute('data-theme', theme);
+        const vars = ctx.styles && ctx.styles.variables;
+        if (vars && typeof vars === 'object') {
+          const rootStyle = document.documentElement.style;
+          for (const [k, v] of Object.entries(vars)) {
+            if (typeof k === 'string' && k.startsWith('--') && typeof v === 'string') {
+              rootStyle.setProperty(k, v);
+            }
+          }
+        }
+      }
+
+      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+
+      function postToHost(payload) {
+        if (!IS_EMBEDDED) return;
+        try {
+          window.parent.postMessage(payload, parentOrigin);
+        } catch {
+          window.parent.postMessage(payload, '*');
+        }
+      }
+
+      let sizeTimer = null;
+      function notifySize() {
+        if (!IS_EMBEDDED || !hostInitialized) return;
+        if (sizeTimer) return;
+        sizeTimer = setTimeout(() => {
+          sizeTimer = null;
+          const height = Math.ceil(document.documentElement.scrollHeight);
+          postToHost({ jsonrpc: '2.0', method: 'ui/notifications/size-changed', params: { height } });
+        }, 80);
+      }
+
+      function requestHost(method, params, timeoutMs) {
+        if (!IS_EMBEDDED) {
+          return Promise.reject(new Error('当前处于独立预览模式，请在 Antigravity 面板内点击操作。'));
+        }
+        const id = nextRpcId++;
+        const ms = timeoutMs || 30000;
+        return new Promise((resolve, reject) => {
+          const timer = setTimeout(() => {
+            pendingCalls.delete(id);
+            reject(new Error(`调用 ${params.name || method} 超时（>${Math.round(ms / 1000)}s）`));
+          }, ms);
+          pendingCalls.set(id, { resolve, reject, timer });
+          postToHost({ jsonrpc: '2.0', id, method, params });
+        });
+      }
+
+      function callTool(name, args, timeoutMs) {
+        return requestHost('tools/call', { name, arguments: args || {} }, timeoutMs);
+      }
+
+      function sendHostMessage(text, timeoutMs = 15000) {
+        if (!canSendMessage) return Promise.reject(new Error('当前视图不支持发送消息'));
+        return requestHost('ui/message', { role: 'user', content: [{ type: 'text', text }] }, timeoutMs);
+      }
+
+      async function copyText(text) {
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return;
+          }
+        } catch { /* 部分嵌入视图只允许通过选区复制 */ }
+        const field = document.createElement('textarea');
+        field.value = text;
+        field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+        const previous = document.activeElement;
+        document.body.appendChild(field);
+        try {
+          field.select();
+          if (!document.execCommand('copy')) throw new Error('当前视图无法访问剪贴板');
+        } finally {
+          field.remove();
+          previous?.focus();
+        }
+      }
+
+      function setBusy(busy, text) {
+        state.busy = Boolean(busy);
+        state.busyText = text || '';
+        els.busyBar.classList.toggle('visible', state.busy);
+        els.busyText.textContent = state.busyText || '正在执行…';
+        syncButtonsDisabled();
+        notifySize();
+      }
+
+      function showNotice(kind, message) {
+        els.notice.className = `notice visible notice-${kind || 'info'}`;
+        els.noticeText.textContent = message || '';
+        notifySize();
+      }
+
+      function hideNotice() {
+        els.notice.className = 'notice';
+        notifySize();
+      }
+
+      function appendLog(title, lines) {
+        const ts = fmtTime(new Date().toISOString());
+        const arr = Array.isArray(lines) ? lines.filter(Boolean) : (lines ? [String(lines)] : []);
+        const entry = `[${ts}] ${title}` + (arr.length ? '\n  ' + arr.join('\n  ') : '');
+        state.logs.unshift(entry);
+        if (state.logs.length > 20) state.logs.length = 20;
+        renderLogs();
+      }
+
+      function renderLogs() {
+        if (!state.logs.length) {
+          els.logCard.style.display = 'none';
+          notifySize();
+          return;
+        }
+        els.logCard.style.display = '';
+        els.logMeta.textContent = `共 ${state.logs.length} 条记录`;
+        els.logPre.style.display = state.logCollapsed ? 'none' : '';
+        els.btnLogToggle.textContent = state.logCollapsed ? '展开' : '收起';
+        els.logPre.textContent = state.logs.join('\n\n');
+        notifySize();
+      }
+
+      function syncButtonsDisabled() {
+        const busy = state.busy;
+        const st = state.status;
+        els.btnRefreshLocal.disabled = busy;
+        els.btnCheckRemote.disabled = busy;
+        els.btnZhDownload.disabled = busy;
+        els.btnAddPlugin.disabled = busy;
+        els.btnUpdateAll.disabled = busy;
+        els.btnFixCdp.disabled = busy;
+        els.btnResSnap.disabled = busy;
+        els.btnEdProbe.disabled = busy;
+        els.btnEdSave.disabled = busy;
+
+        const canApplyZh = Boolean(st && st.stagedZh && st.stagedZh.exists && st.stagedZh.matchesHostVersion);
+        els.btnZhApply.disabled = busy || !canApplyZh;
+        els.btnZhApply.title = canApplyZh
+          ? '启动零强杀等候脚本，退出后自动替换汉化并重开'
+          : '请先点击「检查并下载匹配汉化」准备对应版本的汉化包';
+
+        const canRestore = Boolean(st && st.backup && st.backup.exists && st.backup.matchesHostVersion && st.backup.isOriginalEnglish);
+        els.btnZhRestore.disabled = busy || !canRestore;
+        els.btnZhRestore.title = canRestore
+          ? '排队在退出后无损还原为官方英文原版'
+          : '未找到与当前版本匹配的英文原版 app.asar.bak 备份';
+
+        document.querySelectorAll('[data-action-btn]').forEach((btn) => {
+          btn.disabled = busy;
+        });
+      }
+
+      function disarmRestoreConfirm() {
+        state.restoreConfirmArmed = false;
+        if (state.restoreConfirmTimer) {
+          clearTimeout(state.restoreConfirmTimer);
+          state.restoreConfirmTimer = null;
+        }
+        els.btnZhRestore.textContent = '一键还原英文原版';
+        els.btnZhRestore.className = 'btn btn-warn';
+      }
+
+      // ---------- 插件表单抽屉逻辑 ----------
+      function syncEditorFieldVisibility() {
+        const upType = els.edUpdaterType.value;
+        const needRepoDir = upType === 'git_pull' || upType === 'repo_pull_and_run' || upType === 'command';
+        const needCmds = upType === 'repo_pull_and_run' || upType === 'clone_and_run' || upType === 'command' || upType === 'git_pull';
+        const needVerify = upType !== 'readonly';
+        els.edRepoDirWrap.style.display = needRepoDir ? '' : 'none';
+        els.edCmdsWrap.style.display = needCmds ? '' : 'none';
+        els.edVerifyWrap.style.display = needVerify ? '' : 'none';
+        els.edWarnWrap.style.display = els.edConfirm.checked ? '' : 'none';
+        els.edPatchNoteWrap.style.display = els.edPatchProtected.checked ? '' : 'none';
+        notifySize();
+      }
+
+      function serializeCmdsForEditor(cmds) {
+        if (!Array.isArray(cmds) || !cmds.length) return '';
+        if (cmds.every((c) => typeof c === 'string')) return cmds.join('\n');
+        return JSON.stringify(cmds, null, 2);
+      }
+
+      function serializeSingleCmdForEditor(cmd) {
+        if (!cmd) return '';
+        if (typeof cmd === 'string') return cmd;
+        return JSON.stringify(cmd);
+      }
+
+      function parseCmdsFromEditor(text) {
+        const t = String(text || '').trim();
+        if (!t) return [];
+        if (t.startsWith('[') || t.startsWith('{')) {
+          const parsed = JSON.parse(t);
+          return Array.isArray(parsed) ? parsed : [parsed];
+        }
+        return t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      }
+
+      function parseSingleCmdFromEditor(text) {
+        const t = String(text || '').trim();
+        if (!t) return null;
+        if (t.startsWith('{') || t.startsWith('[')) {
+          return JSON.parse(t);
+        }
+        return t;
+      }
+
+      function fillEditorForm(cfg, isEdit) {
+        const c = cfg || {};
+        const vs = c.versionSource || {};
+        const up = c.updater || { type: 'git_pull' };
+        state.editorEditMode = Boolean(isEdit);
+        els.edTitle.textContent = isEdit ? `配置插件：${c.name || c.id}` : '添加新插件到维护中心';
+        els.edId.value = c.id || '';
+        els.edId.readOnly = Boolean(isEdit);
+        els.edName.value = c.name || '';
+        els.edRole.value = c.role || '';
+        els.edRepo.value = c.repo || '';
+        els.edBranch.value = c.branch || 'main';
+        els.edUpdaterType.value = up.type || 'readonly';
+        els.edRepoDir.value = up.repoDir || '';
+        els.edPostCmds.value = serializeCmdsForEditor(up.postCommands || []);
+        els.edVerifyCmd.value = serializeSingleCmdForEditor(up.verifyCommand);
+
+        els.edVsType.value = vs.type || 'json';
+        els.edVsLocal.value = vs.localFile || '';
+        els.edVsRemote.value = vs.remoteFile || '';
+        els.edVsExpr.value = vs.type === 'regex' ? (vs.pattern || '') : (vs.field || 'version');
+
+        els.edPatchProtected.checked = Boolean(up.patchProtected);
+        els.edPatchNote.value = up.patchNote || '';
+        els.edConfirm.checked = Boolean(up.confirmBeforeUpdate);
+        els.edExcludeAll.checked = Boolean(up.excludeFromUpdateAll);
+        els.edWarnText.value = up.confirmWarning || '';
+
+        els.edProbeRepo.value = c.repo || '';
+        els.edProbeDir.value = up.repoDir || '';
+        els.edAdvBox.open = Boolean(vs.type === 'regex' || (vs.remoteFile && vs.remoteFile !== 'plugin.json'));
+        syncEditorFieldVisibility();
+      }
+
+      function openPluginEditor(cfg, isEdit) {
+        if (state.pluginsCollapsed) {
+          state.pluginsCollapsed = false;
+          renderCollapsibleSections();
+        }
+        state.editorOpen = true;
+        state.confirmUpdateId = null;
+        state.confirmRemoveId = null;
+        fillEditorForm(cfg, isEdit);
+        els.editor.classList.add('open');
+        notifySize();
+      }
+
+      function renderCollapsibleSections() {
+        const archivedHidden = state.viewMode !== 'archived' && state.archivedCollapsed;
+        els.archivedBody.hidden = archivedHidden;
+        els.btnArchivedToggle.textContent = archivedHidden ? '展开' : '收起';
+        els.btnArchivedToggle.setAttribute('aria-expanded', String(!archivedHidden));
+
+        const pluginsHidden = state.pluginsCollapsed;
+        els.pluginsBody.hidden = pluginsHidden;
+        els.btnPluginsToggle.textContent = pluginsHidden ? '展开' : '收起';
+        els.btnPluginsToggle.setAttribute('aria-expanded', String(!pluginsHidden));
+        notifySize();
+      }
+
+      function closePluginEditor() {
+        state.editorOpen = false;
+        els.editor.classList.remove('open');
+        notifySize();
+      }
+
+      // ---------- 渲染主状态 ----------
+      function setViewMode(mode) {
+        state.viewMode = mode;
+        $('app').dataset.view = mode;
+        $('view-title').textContent = mode === 'archived' ? '已归档会话恢复' : 'AGY 维护中心';
+        els.btnView.textContent = mode === 'archived' ? '完整维护中心' : '已归档会话';
+        renderCollapsibleSections();
+      }
+
+      function archiveFeedback(message, kind = 'info') {
+        const feedback = $('archive-feedback');
+        feedback.dataset.kind = kind;
+        feedback.textContent = message;
+        notifySize();
+      }
+
+      function renderArchived() {
+        const { items, syncedAt } = state.archived;
+        const request = state.archiveRequest;
+        const query = els.archivedSearch.value.trim().toLowerCase();
+        const filtered = items.filter((item) =>
+          item.id.toLowerCase().includes(query) || item.title.toLowerCase().includes(query));
+        $('archived-count').textContent = syncedAt || items.length ? `${items.length} 条已归档` : '尚未同步';
+        $('archived-time').textContent = syncedAt ? `最近同步：${fmtDateTime(syncedAt)}` : '';
+        $('archived-tip').hidden = canSendMessage;
+        els.archivedSync.title = canSendMessage ? '发送同步请求到当前对话' : '复制同步指令，粘贴到任意对话发送';
+        els.archivedSync.textContent = request && !request.id ? '正在同步…' : '同步最新列表';
+        els.archivedSync.disabled = Boolean(request);
+        if (!filtered.length) {
+          const hint = items.length ? '没有匹配的已归档会话。'
+            : syncedAt ? '当前没有已归档的会话。'
+            : canSendMessage ? '点击「同步最新列表」，在当前对话中获取已归档会话。'
+            : '点击「同步最新列表」复制同步指令，粘贴到任意对话发送后刷新本地缓存。';
+          els.archivedList.innerHTML = `<div class="empty-hint">${hint}</div>`;
+        } else {
+          els.archivedList.innerHTML = filtered.map((item) => {
+            const label = request?.id === item.id ? '正在恢复…' : canSendMessage ? '恢复到侧栏' : '复制恢复指令';
+            return `<div class="archive-row">
+              <div class="archive-info">
+                <div class="archive-title">${esc(item.title || '(无标题会话)')}</div>
+                <div class="archive-meta">
+                  <code title="${esc(item.id)}">${esc(item.id.slice(0, 8))}</code>
+                  ${item.updateTime ? `<span>${esc(fmtDateTime(item.updateTime))}</span>` : ''}
+                  ${(item.tags || []).map((tag) => `<span class="pill pill-neutral">${esc(tag)}</span>`).join('')}
+                </div>
+              </div>
+              <button type="button" class="btn btn-soft" data-archive-id="${esc(item.id)}" ${request ? 'disabled' : ''}>${label}</button>
+            </div>`;
+          }).join('');
+        }
+        notifySize();
+      }
+
+      function updateArchived(cache) {
+        state.archived = cache;
+        if (state.status) state.status.archived = cache;
+        const request = state.archiveRequest;
+        if (request && (request.id ? !cache.items.some((item) => item.id === request.id)
+          : cache.syncedAt && cache.syncedAt !== request.syncedAt)) {
+          state.archiveRequest = null;
+          archiveFeedback(request.id ? '归档缓存已更新，该会话已从列表移除。' : `已同步 ${cache.items.length} 条已归档会话。`, 'ok');
+        }
+        renderArchived();
+      }
+
+      async function refreshArchived() {
+        const previous = state.archived;
+        const data = unwrapResult(await callTool('archived_cache_get', {}, 8000));
+        if (!data.archived) throw new Error(data.error || '未收到归档缓存');
+        // A newer tool-result may have arrived during the read.
+        if (state.archived === previous) updateArchived(data.archived);
+      }
+
+      async function handleArchiveAction(item) {
+        if (state.archiveRequest) return;
+        const syncText = '[agy-toolbox:archived-sync] 请通过官方 ConversationService 同步最新的已归档会话列表到 AGY 维护中心缓存并刷新「已归档会话」面板。';
+        if (!canSendMessage) {
+          const command = item
+            ? `请使用 conversations 技能将已归档会话 ${item.id}（${item.title}）取消归档恢复到侧栏，并同步 agy-toolbox 缓存。`
+            : syncText;
+          try {
+            await copyText(command);
+            archiveFeedback(item
+              ? '已复制恢复指令，粘贴到任意对话发送即可；或从右上角「+ → 已归档会话」直接一键恢复。'
+              : '已复制同步指令，粘贴到任意对话发送即可。', 'ok');
+          } catch {
+            archiveFeedback(`无法访问剪贴板，请手动复制：${command}`, 'err');
+          }
+          return;
+        }
+
+        const text = item
+          ? `[agy-toolbox:archived-unarchive] 请通过官方 ConversationService 将已归档会话 ${item.id}（${item.title}）恢复（archived: false），同步 AGY 维护中心归档缓存并刷新「已归档会话」面板。`
+          : syncText;
+        const action = item ? '恢复' : '同步';
+        const request = { id: item?.id, syncedAt: state.archived.syncedAt };
+        state.archiveRequest = request;
+        renderArchived();
+        archiveFeedback(`正在向当前对话发送${action}指令…`);
+        appendLog(`请求${action}已归档会话`, item?.id);
+        try {
+          const result = await sendHostMessage(text);
+          if (state.archiveRequest !== request) return;
+          if (result?.isError) throw new Error('宿主未接受请求');
+          archiveFeedback(`${action}指令已发送，正在等待当前对话更新缓存…`);
+          for (let i = 0; i < 10 && state.archiveRequest === request; i++) {
+            await new Promise((resolve) => setTimeout(resolve, 2500));
+            if (state.archiveRequest !== request) return;
+            await refreshArchived();
+          }
+          if (state.archiveRequest === request) archiveFeedback('暂未收到更新，请查看当前对话，稍后点击「刷新本地缓存」。');
+        } catch (err) {
+          if (state.archiveRequest === request) archiveFeedback(`${action}结果尚未确认，请检查当前对话。${err.message}`, 'err');
+        } finally {
+          if (state.archiveRequest === request) {
+            state.archiveRequest = null;
+            renderArchived();
+          }
+        }
+      }
+
+      function renderStatus() {
+        const st = state.status;
+        if (!st) return;
+        if (st.archived && st.archived !== state.archived) updateArchived(st.archived);
+
+        const ver = st.host?.version || 'unknown';
+        const isZh = Boolean(st.host?.localized);
+        els.hostBadge.className = `pill toolbox-only ${isZh ? 'pill-ok' : 'pill-warn'}`;
+        els.hostBadge.innerHTML = `<span class="dot"></span>v${esc(ver)} · ${isZh ? '中文已汉化' : '英文原版'}`;
+        els.checkedAt.textContent = `最近检查：${fmtTime(st.checkedAt)}${st.checkRemote ? '（含免限流联网校验）' : '（仅本地）'}`;
+
+        // 汉化状态
+        if (st.pendingQueue) {
+          els.zhStatePill.className = 'pill pill-accent';
+          els.zhStatePill.innerHTML = '<span class="dot dot-pulse"></span>等待退出自动替换';
+        } else if (isZh) {
+          els.zhStatePill.className = 'pill pill-ok';
+          els.zhStatePill.textContent = '当前已汉化';
+        } else {
+          els.zhStatePill.className = 'pill pill-warn';
+          els.zhStatePill.textContent = '当前为英文原版';
+        }
+
+        if (st.pendingQueue) {
+          const q = st.pendingQueue;
+          const isRestore = q.mode === 'restore';
+          els.zhQueueSlot.innerHTML = `
+            <div class="queue-banner">
+              <div class="queue-body">
+                <div class="queue-title">
+                  <span class="dot dot-pulse"></span>
+                  已排队：退出后自动${isRestore ? '还原英文原版' : '替换中文汉化'}（v${esc(q.version)}）
+                </div>
+                <div class="queue-desc">
+                  绝不强杀进程。请正常完全退出 Antigravity（含右下角托盘图标），后台等候脚本（PID ${esc(q.watcherPid || '-')}）将在退出后自动替换、复验 SHA-256 并从带调试参数的快捷方式重开。
+                </div>
+              </div>
+              <button class="btn btn-sm btn-danger" type="button" data-action-btn="cancel-queue">取消排队</button>
+            </div>
+          `;
+          const cancelBtn = els.zhQueueSlot.querySelector('[data-action-btn="cancel-queue"]');
+          if (cancelBtn) cancelBtn.addEventListener('click', handleCancelQueue);
+        } else {
+          els.zhQueueSlot.innerHTML = '';
+        }
+
+        if (st.lastApply) {
+          const la = st.lastApply;
+          els.zhLastApplySlot.innerHTML = `
+            <div class="last-apply-line">
+              <span class="pill ${la.ok ? 'pill-ok' : 'pill-err'}">${la.ok ? '上次自动替换成功' : '上次自动替换异常'}</span>
+              <span>${esc(la.message || '')}</span>
+              <span class="footnote">${esc(fmtDateTime(la.finishedAt))}</span>
+            </div>
+          `;
+        } else {
+          els.zhLastApplySlot.innerHTML = '';
+        }
+
+        const hostSub = st.host?.hashShort ? `SHA256 ${st.host.hashShort}… · ${st.host.asarSizeMB ?? '-'} MB` : '';
+        const bakText = st.backup?.exists
+          ? (st.backup.matchesHostVersion && st.backup.isOriginalEnglish
+            ? `v${st.backup.version} 英文原版完好`
+            : `存在 v${st.backup.version || '?'}（${st.backup.isOriginalEnglish ? '版本不同' : '非原版'}）`)
+          : '暂无原版备份';
+        const bakSub = st.backup?.exists ? `app.asar.bak · ${st.backup.sizeMB ?? '-'} MB` : '下载/替换前会自动备份';
+
+        let stagedText = '未下载就绪包';
+        let stagedSub = '点击「检查并下载匹配汉化」获取';
+        if (st.stagedZh?.exists) {
+          if (st.stagedZh.matchesHostVersion) {
+            stagedText = st.host?.matchesStagedReady ? `v${st.stagedZh.version} 已生效 ✓` : `v${st.stagedZh.version} 已就绪待替换`;
+          } else {
+            stagedText = `v${st.stagedZh.version}（与本机不匹配）`;
+          }
+          stagedSub = `app.asar.ready · ${st.stagedZh.sizeMB ?? '-'} MB · ${st.stagedZh.hashShort || ''}…`;
+        }
+
+        let remoteText = '未联网检查';
+        let remoteSub = '点击右上角「联网检查全部更新」';
+        if (st.zhRemote) {
+          if (st.zhRemote.ok) {
+            remoteText = st.zhRemote.matchesHost
+              ? `${st.zhRemote.tag}（与本机精确匹配 ✓）`
+              : `${st.zhRemote.tag}（本机 v${ver} 暂不匹配）`;
+            remoteSub = st.zhRemote.publishedAt ? `发布于 ${fmtDateTime(st.zhRemote.publishedAt)}` : (st.zhRemote.name || '已核对最新 Release');
+          } else {
+            remoteText = '查询失败';
+            remoteSub = st.zhRemote.error || '';
+          }
+        }
+
+        els.zhKv.innerHTML = `
+          <div class="kv-box">
+            <span class="kv-label">本机客户端</span>
+            <span class="kv-val">v${esc(ver)} · ${isZh ? '已汉化' : '英文原版'}</span>
+            <span class="kv-sub">${esc(hostSub)}</span>
+          </div>
+          <div class="kv-box">
+            <span class="kv-label">原版备份</span>
+            <span class="kv-val">${esc(bakText)}</span>
+            <span class="kv-sub">${esc(bakSub)}</span>
+          </div>
+          <div class="kv-box">
+            <span class="kv-label">本地就绪汉化包</span>
+            <span class="kv-val">${esc(stagedText)}</span>
+            <span class="kv-sub">${esc(stagedSub)}</span>
+          </div>
+          <div class="kv-box">
+            <span class="kv-label">GitHub 最新汉化</span>
+            <span class="kv-val">${esc(remoteText)}</span>
+            <span class="kv-sub">${esc(remoteSub)}</span>
+          </div>
+        `;
+
+        // 插件列表渲染
+        const plugins = Array.isArray(st.plugins) ? st.plugins : [];
+        const updateCount = plugins.filter((p) => p.remote && p.remote.ok && p.remote.hasUpdate).length;
+        const managedCount = plugins.filter((p) => p.source === 'registry').length;
+        const autoCount = plugins.length - managedCount;
+        if (!st.checkRemote) {
+          els.pluginsPill.className = 'pill pill-neutral';
+          els.pluginsPill.textContent = `${managedCount} 托管${autoCount ? ` + ${autoCount} 自动发现` : ''}`;
+        } else if (updateCount > 0) {
+          els.pluginsPill.className = 'pill pill-warn';
+          els.pluginsPill.textContent = `${updateCount} 个可更新`;
+        } else {
+          els.pluginsPill.className = 'pill pill-ok';
+          els.pluginsPill.textContent = `全部最新（${plugins.length}）`;
+        }
+
+        els.pluginList.innerHTML = plugins.map((p) => {
+          let stateBadge = '';
+          if (!p.installed) {
+            stateBadge = '<span class="pill pill-err">未安装</span>';
+          } else if (p.remote) {
+            if (!p.remote.ok) stateBadge = '<span class="pill pill-err">检查失败</span>';
+            else if (p.remote.hasUpdate) stateBadge = '<span class="pill pill-warn">可更新</span>';
+            else stateBadge = '<span class="pill pill-ok">已是最新</span>';
+          } else {
+            stateBadge = '<span class="pill pill-ok">已安装</span>';
+          }
+
+          const stratLabel = STRATEGY_LABEL[p.updaterType] || p.updaterType || '只读监测';
+          const sourceBadge = p.source === 'auto'
+            ? '<span class="pill pill-accent">自动发现</span>'
+            : `<span class="pill pill-neutral">${esc(stratLabel)}</span>`;
+          const guardBadge = p.patchProtected
+            ? '<span class="pill pill-warn" title="已开启本地补丁保护，禁止直接覆写">本地补丁保护</span>'
+            : (p.excludeFromUpdateAll
+              ? '<span class="pill pill-neutral" title="一键更新全部时自动跳过，需单独确认更新">独立更新</span>'
+              : '');
+
+          const localInfo = [
+            p.localVersion ? `v${p.localVersion}` : null,
+            p.localCommit ? `@${p.localCommit}` : null
+          ].filter(Boolean).join(' ') || (p.installed ? '已就绪' : '未找到');
+
+          let remoteInfo = '';
+          if (p.remote && p.remote.ok) {
+            const rv = [
+              p.remote.version ? `v${p.remote.version}` : null,
+              p.remote.commit ? `@${p.remote.commit}` : null
+            ].filter(Boolean).join(' ');
+            remoteInfo = rv ? ` · 上游 ${rv}` : '';
+          } else if (p.remote && !p.remote.ok) {
+            remoteInfo = ` · 远端错误：${p.remote.error || '未知'}`;
+          } else if (p.repo) {
+            remoteInfo = ` · ${p.repo}`;
+          }
+
+          const updateBtnHtml = p.updatable
+            ? `<button class="btn btn-sm ${p.remote?.hasUpdate ? 'btn-primary' : ''}" type="button" data-action-btn="update-plugin" data-plugin-id="${esc(p.id)}">更新</button>`
+            : '';
+          const configLabel = p.source === 'auto' ? '接管配置' : '配置';
+          const removeLabel = p.source === 'auto' ? '隐藏' : '移除';
+
+          let confirmSlot = '';
+          if (state.confirmUpdateId === p.id) {
+            confirmSlot = `
+              <div class="inline-confirm">
+                <span>${esc(p.confirmWarning || `确认立即执行 ${p.name} 的更新脚本？`)}</span>
+                <div class="toolbar">
+                  <button class="btn btn-xs btn-primary" type="button" data-action-btn="confirm-update" data-plugin-id="${esc(p.id)}">确认立即更新</button>
+                  <button class="btn btn-xs" type="button" data-action-btn="cancel-confirm">取消</button>
+                </div>
+              </div>
+            `;
+          } else if (state.confirmRemoveId === p.id) {
+            confirmSlot = `
+              <div class="inline-confirm">
+                <span>确认从维护中心${p.source === 'auto' ? '隐藏' : '移除'}「${esc(p.name)}」？（仅移除管理配置，不会删除磁盘上的插件文件）</span>
+                <div class="toolbar">
+                  <button class="btn btn-xs btn-danger" type="button" data-action-btn="confirm-remove" data-plugin-id="${esc(p.id)}" data-plugin-source="${esc(p.source)}">确认${removeLabel}</button>
+                  <button class="btn btn-xs" type="button" data-action-btn="cancel-confirm">取消</button>
+                </div>
+              </div>
+            `;
+          }
+
+          const patchNoteHtml = p.patchProtected && p.patchNote
+            ? `<div class="footnote" style="color:var(--warn);">🛡 ${esc(p.patchNote)}</div>`
+            : '';
+
+          return `
+            <div class="plugin-row">
+              <div class="plugin-main">
+                <div class="plugin-info">
+                  <div class="plugin-name-row">
+                    <span class="plugin-name">${esc(p.name)}</span>
+                    ${stateBadge}
+                    ${sourceBadge}
+                    ${guardBadge}
+                    <span class="plugin-role">${esc(p.role)}</span>
+                  </div>
+                  <div class="plugin-meta">本地 ${esc(localInfo)}${esc(remoteInfo)}</div>
+                  ${patchNoteHtml}
+                </div>
+                <div class="plugin-actions">
+                  ${updateBtnHtml}
+                  <button class="btn btn-sm btn-ghost" type="button" data-action-btn="edit-plugin" data-plugin-id="${esc(p.id)}">${configLabel}</button>
+                  <button class="btn btn-sm btn-ghost" type="button" data-action-btn="remove-plugin" data-plugin-id="${esc(p.id)}">${removeLabel}</button>
+                </div>
+              </div>
+              ${confirmSlot}
+            </div>
+          `;
+        }).join('');
+
+        // 绑定列表按钮事件
+        els.pluginList.querySelectorAll('[data-action-btn="update-plugin"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-plugin-id');
+            const p = plugins.find((x) => x.id === pid);
+            if (!p) return;
+            if (p.confirmBeforeUpdate) {
+              state.confirmUpdateId = p.id;
+              state.confirmRemoveId = null;
+              renderStatus();
+            } else {
+              handlePluginUpdate(p.id);
+            }
+          });
+        });
+
+        els.pluginList.querySelectorAll('[data-action-btn="confirm-update"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-plugin-id');
+            state.confirmUpdateId = null;
+            if (pid) handlePluginUpdate(pid);
+          });
+        });
+
+        els.pluginList.querySelectorAll('[data-action-btn="edit-plugin"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-plugin-id');
+            const p = plugins.find((x) => x.id === pid);
+            if (p) openPluginEditor(p.config, p.source === 'registry');
+          });
+        });
+
+        els.pluginList.querySelectorAll('[data-action-btn="remove-plugin"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-plugin-id');
+            const p = plugins.find((x) => x.id === pid);
+            if (!p) return;
+            if (p.source === 'auto') {
+              // 自动发现的隐藏可随时恢复，直接隐藏即可
+              handleRemovePlugin(p.id, true, false);
+            } else {
+              state.confirmRemoveId = p.id;
+              state.confirmUpdateId = null;
+              renderStatus();
+            }
+          });
+        });
+
+        els.pluginList.querySelectorAll('[data-action-btn="confirm-remove"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-plugin-id');
+            state.confirmRemoveId = null;
+            if (pid) handleRemovePlugin(pid, false, false);
+          });
+        });
+
+        els.pluginList.querySelectorAll('[data-action-btn="cancel-confirm"]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.confirmUpdateId = null;
+            state.confirmRemoveId = null;
+            renderStatus();
+          });
+        });
+
+        // 已隐藏的自动发现插件恢复栏
+        const hiddenIds = Array.isArray(st.hiddenAutoIds) ? st.hiddenAutoIds : [];
+        if (hiddenIds.length > 0) {
+          els.hiddenAutoSlot.innerHTML = `
+            <div class="hidden-bar">
+              <span>已隐藏自动发现插件：</span>
+              ${hiddenIds.map((hid) => `<button class="btn btn-xs" type="button" data-action-btn="unhide-plugin" data-plugin-id="${esc(hid)}">恢复 ${esc(hid)}</button>`).join('')}
+            </div>
+          `;
+          els.hiddenAutoSlot.querySelectorAll('[data-action-btn="unhide-plugin"]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const hid = btn.getAttribute('data-plugin-id');
+              if (hid) handleRemovePlugin(hid, false, true);
+            });
+          });
+        } else {
+          els.hiddenAutoSlot.innerHTML = '';
+        }
+
+        // CDP 卡片
+        const cdp = st.cdp || {};
+        if (cdp.activePort && cdp.allReady) {
+          els.cdpPill.className = 'pill pill-ok';
+          els.cdpPill.textContent = `活跃端口 ${cdp.activePort}`;
+        } else if (cdp.allReady) {
+          els.cdpPill.className = 'pill pill-warn';
+          els.cdpPill.textContent = '已配置（未从快捷方式启动）';
+        } else {
+          els.cdpPill.className = 'pill pill-err';
+          els.cdpPill.textContent = '待补齐参数';
+        }
+
+        const shortcuts = Array.isArray(cdp.shortcuts) ? cdp.shortcuts : [];
+        els.cdpList.innerHTML = shortcuts.length
+          ? shortcuts.map((s) => {
+            const label = /Desktop/i.test(s.path || '') ? '桌面快捷方式' : '开始菜单快捷方式';
+            let pill = '<span class="pill pill-neutral">不存在</span>';
+            if (s.exists) {
+              if (s.hasCdp && s.loopbackOnly) pill = '<span class="pill pill-ok">本机回环已就绪</span>';
+              else if (s.hasCdp) pill = '<span class="pill pill-warn">缺少回环限制</span>';
+              else pill = '<span class="pill pill-err">未配置 CDP</span>';
+            }
+            return `
+              <div class="shortcut-item">
+                <div style="min-width:0;">
+                  <div class="shortcut-name">${label}</div>
+                  <div class="shortcut-path">${esc(s.exists ? (s.arguments || '（无启动参数）') : s.path)}</div>
+                </div>
+                ${pill}
+              </div>
+            `;
+          }).join('')
+          : '<div class="empty-hint">未检测到快捷方式信息</div>';
+
+        syncButtonsDisabled();
+        notifySize();
+      }
+
+      // ---------- 渲染内存快检 ----------
+      function renderSnapshot() {
+        const snap = state.snapshot;
+        if (!snap || !snap.ok) return;
+
+        els.resPill.className = 'pill pill-ok';
+        els.resPill.textContent = `采样于 ${fmtTime(snap.capturedAt)}`;
+
+        const rows = (snap.top || []).map((p) => {
+          const warnRenderer = p.role === 'AGY-Renderer' && Number(p.privMB) > 600;
+          return `
+            <tr>
+              <td>${esc(p.role)}${warnRenderer ? ' <span class="pill pill-warn">偏高</span>' : ''}</td>
+              <td class="num">${esc(p.pid)}</td>
+              <td class="num">${esc(p.privMB)} MB</td>
+              <td class="num">${esc(p.wsMB)} MB</td>
+              <td class="num">${esc(p.cpuSec)}s</td>
+            </tr>
+          `;
+        }).join('');
+
+        els.resBody.innerHTML = `
+          <div class="stat-strip" style="margin-bottom:9px;">
+            <div class="stat-cell">
+              <div class="kv-label">生态总 Private</div>
+              <div class="kv-val">${esc(snap.totalPrivGB)} GB</div>
+              <div class="kv-sub">${esc(snap.count)} 个进程</div>
+            </div>
+            <div class="stat-cell">
+              <div class="kv-label">生态总 WS</div>
+              <div class="kv-val">${esc(snap.totalWsGB)} GB</div>
+              <div class="kv-sub">工作集内存</div>
+            </div>
+            <div class="stat-cell">
+              <div class="kv-label">系统可用内存</div>
+              <div class="kv-val">${esc(snap.sysFreeGB)} / ${esc(snap.sysTotalGB)} GB</div>
+              <div class="kv-sub">物理内存剩余</div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>进程角色</th>
+                  <th class="num">PID</th>
+                  <th class="num">Private</th>
+                  <th class="num">WS</th>
+                  <th class="num">累计 CPU</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        `;
+        notifySize();
+      }
+
+      // ---------- 业务动作 ----------
+      function unwrapResult(res) {
+        if (!res || typeof res !== 'object') return {};
+        if (res.structuredContent && typeof res.structuredContent === 'object') return res.structuredContent;
+        return res;
+      }
+
+      async function handleRefresh(checkRemote) {
+        disarmRestoreConfirm();
+        state.confirmUpdateId = null;
+        state.confirmRemoveId = null;
+        setBusy(true, checkRemote ? '正在免限流联网核对汉化包与全部插件上游版本…' : '正在刷新本地状态与自动发现插件…');
+        try {
+          const raw = await callTool('toolbox_status', { checkRemote: Boolean(checkRemote) }, checkRemote ? 40000 : 20000);
+          const data = unwrapResult(raw);
+          if (data && data.host) {
+            state.status = data;
+            renderStatus();
+            if (checkRemote) {
+              const updList = (data.plugins || []).filter((p) => p.remote?.hasUpdate).map((p) => `${p.name}(${p.localVersion || p.localCommit || '?'}→${p.remote.version || p.remote.commit || '?'})`);
+              showNotice('ok', updList.length ? `联网检查完成，发现可更新：${updList.join('、')}` : '联网检查完成，全部插件均已是最新。');
+              appendLog('联网检查全部更新', [
+                `客户端 v${data.host.version}（${data.host.localized ? '已汉化' : '英文原版'}）`,
+                data.zhRemote?.ok ? `汉化最新 Release：${data.zhRemote.tag}（${data.zhRemote.matchesHost ? '匹配' : '不匹配'}）` : `汉化查询失败：${data.zhRemote?.error || ''}`,
+                updList.length ? `可更新插件：${updList.join('、')}` : '全部插件版本与上游一致'
+              ]);
+            }
+          }
+        } catch (err) {
+          showNotice('err', `刷新失败：${err.message}`);
+          appendLog('刷新状态失败', [err.message]);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleProbePlugin() {
+        const repo = els.edProbeRepo.value.trim();
+        const localDir = els.edProbeDir.value.trim();
+        if (!repo && !localDir) {
+          showNotice('warn', '请先输入 GitHub 仓库（如 owner/repo）或本地目录路径，再点「自动探测填充」。');
+          return;
+        }
+        setBusy(true, '正在自动探测仓库分支、清单文件与安装脚本…');
+        try {
+          const raw = await callTool('registry_probe', { repo, localDir }, 30000);
+          const data = unwrapResult(raw);
+          if (data.ok && data.suggestion) {
+            fillEditorForm(data.suggestion, state.editorEditMode);
+            const det = data.detected || {};
+            showNotice('ok', `探测成功：已填入 ${data.suggestion.id}（推荐策略：${data.suggestion.updater.type}${det.remoteVersion ? '，上游 v' + det.remoteVersion : ''}），核对后点击「保存到注册表」。`);
+            appendLog('自动探测插件来源', [JSON.stringify(det)]);
+          } else {
+            showNotice('err', data.error || '探测失败。');
+          }
+        } catch (err) {
+          showNotice('err', `探测失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleSavePlugin() {
+        let postCommands = [];
+        let verifyCommand = null;
+        try {
+          postCommands = parseCmdsFromEditor(els.edPostCmds.value);
+          verifyCommand = parseSingleCmdFromEditor(els.edVerifyCmd.value);
+        } catch (err) {
+          showNotice('err', `命令格式解析失败（若使用 JSON 格式请检查语法）：${err.message}`);
+          return;
+        }
+
+        const vsType = els.edVsType.value;
+        const pluginPayload = {
+          id: els.edId.value.trim(),
+          name: els.edName.value.trim() || els.edId.value.trim(),
+          role: els.edRole.value.trim(),
+          repo: els.edRepo.value.trim() || null,
+          branch: els.edBranch.value.trim() || 'main',
+          versionSource: {
+            type: vsType,
+            localFile: els.edVsLocal.value.trim() || undefined,
+            remoteFile: els.edVsRemote.value.trim() || undefined,
+            field: vsType === 'json' ? (els.edVsExpr.value.trim() || 'version') : undefined,
+            pattern: vsType === 'regex' ? els.edVsExpr.value.trim() : undefined
+          },
+          updater: {
+            type: els.edUpdaterType.value,
+            repoDir: els.edRepoDir.value.trim() || undefined,
+            postCommands: postCommands.length ? postCommands : undefined,
+            verifyCommand: verifyCommand || undefined,
+            patchProtected: els.edPatchProtected.checked || undefined,
+            patchNote: els.edPatchProtected.checked ? (els.edPatchNote.value.trim() || undefined) : undefined,
+            confirmBeforeUpdate: els.edConfirm.checked || undefined,
+            confirmWarning: els.edConfirm.checked ? (els.edWarnText.value.trim() || undefined) : undefined,
+            excludeFromUpdateAll: els.edExcludeAll.checked || undefined
+          }
+        };
+
+        setBusy(true, `正在保存插件配置「${pluginPayload.id || '?'}」…`);
+        try {
+          const raw = await callTool('registry_upsert', { plugin: pluginPayload }, 20000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          if (data.ok) {
+            closePluginEditor();
+            showNotice('ok', data.message || '插件配置已保存。');
+            appendLog('保存插件注册配置', [data.message]);
+          } else {
+            showNotice('err', data.error || '保存失败。');
+          }
+        } catch (err) {
+          showNotice('err', `保存失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleRemovePlugin(id, hideAuto, unhide) {
+        setBusy(true, unhide ? `正在恢复显示 ${id}…` : `正在移除/隐藏 ${id}…`);
+        try {
+          const raw = await callTool('registry_remove', { id, hideAuto, unhide }, 20000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          showNotice(data.ok ? 'info' : 'err', data.ok ? data.message : (data.error || '操作失败'));
+          appendLog(unhide ? `恢复自动发现插件 (${id})` : `移除/隐藏插件 (${id})`, [data.message || data.error]);
+        } catch (err) {
+          showNotice('err', `操作失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleZhDownload() {
+        disarmRestoreConfirm();
+        setBusy(true, '正在联网校验精确版本、下载汉化包并核对双重 SHA-256…');
+        try {
+          const raw = await callTool('zh_download_and_stage', {}, 120000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          showNotice(data.ok ? 'ok' : (data.versionMismatch ? 'warn' : 'err'), data.ok ? data.message : (data.error || '下载失败。'));
+          appendLog('检查并下载匹配汉化', [...(data.logs || []), data.ok ? data.message : data.error]);
+        } catch (err) {
+          showNotice('err', `下载失败：${err.message}`);
+          appendLog('检查并下载匹配汉化异常', [err.message]);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleZhQueue(mode) {
+        disarmRestoreConfirm();
+        const isRestore = mode === 'restore';
+        setBusy(true, isRestore ? '正在启动退出自动还原队列…' : '正在启动退出自动汉化队列…');
+        try {
+          const raw = await callTool('zh_queue_apply', { mode }, 30000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          showNotice(data.ok ? 'info' : 'err', data.ok ? data.message : (data.error || '启动排队失败。'));
+          appendLog(isRestore ? '排队还原英文原版' : '排队替换中文汉化', [data.ok ? data.message : data.error]);
+        } catch (err) {
+          showNotice('err', `排队失败：${err.message}`);
+          appendLog('启动退出替换队列异常', [err.message]);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleCancelQueue() {
+        setBusy(true, '正在取消退出替换排队…');
+        try {
+          const raw = await callTool('zh_cancel_queue', {}, 20000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          showNotice('info', data.message || '已取消排队。');
+          appendLog('取消退出替换排队', [data.message]);
+        } catch (err) {
+          showNotice('err', `取消失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handlePluginUpdate(id) {
+        disarmRestoreConfirm();
+        const label = id === 'all' ? '全部可更新插件' : id;
+        setBusy(true, `正在按声明策略更新 ${label}（schannel TLS + 自检）…`);
+        try {
+          const raw = await callTool('plugin_update', { id }, 180000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          const lines = [];
+          for (const r of (data.results || [])) {
+            lines.push(`[${r.id}] ${r.ok ? 'OK' : 'FAILED'}${r.error ? ' · ' + r.error : ''}`);
+            for (const l of (r.logs || [])) {
+              if (l) lines.push('  ' + l.replace(/\r?\n/g, ' | ').slice(0, 280));
+            }
+          }
+          if (Array.isArray(data.skipped) && data.skipped.length) {
+            lines.push(`已跳过：${data.skipped.join('、')}`);
+          }
+          showNotice(data.ok ? 'ok' : 'warn', data.message || (data.ok ? '插件更新完成。' : '部分插件更新失败。'));
+          appendLog(`更新插件 (${label})`, lines);
+        } catch (err) {
+          showNotice('err', `更新失败：${err.message}`);
+          appendLog(`更新插件 (${label}) 异常`, [err.message]);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleFixCdp() {
+        disarmRestoreConfirm();
+        setBusy(true, '正在检查并修复桌面 / 开始菜单快捷方式 CDP 参数…');
+        try {
+          const raw = await callTool('fix_cdp_shortcuts', {}, 40000);
+          const data = unwrapResult(raw);
+          if (data.status && data.status.host) {
+            state.status = data.status;
+            renderStatus();
+          }
+          showNotice(data.ok ? 'ok' : 'err', data.ok ? '快捷方式 CDP 参数检查与修复完成。' : (data.error || '修复失败。'));
+          appendLog('修复快捷方式 CDP 参数', [data.output || data.error || '完成']);
+        } catch (err) {
+          showNotice('err', `修复失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      async function handleResourceSnapshot() {
+        setBusy(true, '正在采样 Antigravity 进程与内存快照…');
+        try {
+          const raw = await callTool('resource_snapshot', {}, 25000);
+          const data = unwrapResult(raw);
+          if (data && data.ok) {
+            state.snapshot = data;
+            renderSnapshot();
+            showNotice('ok', `快检完成：Antigravity 共 ${data.count} 进程，Private ${data.totalPrivGB} GB，系统剩余 ${data.sysFreeGB} GB。`);
+            appendLog('内存与进程快检', [`共 ${data.count} 进程 · Private ${data.totalPrivGB} GB · WS ${data.totalWsGB} GB · 系统剩余 ${data.sysFreeGB}/${data.sysTotalGB} GB`]);
+          } else {
+            showNotice('err', data?.error || '采样失败。');
+          }
+        } catch (err) {
+          showNotice('err', `快检失败：${err.message}`);
+        } finally {
+          setBusy(false);
+        }
+      }
+
+      // ---------- 事件绑定 ----------
+      els.btnView.addEventListener('click', () => setViewMode(state.viewMode === 'archived' ? 'toolbox' : 'archived'));
+      els.btnArchivedToggle.addEventListener('click', () => {
+        state.archivedCollapsed = !state.archivedCollapsed;
+        renderCollapsibleSections();
+      });
+      els.btnPluginsToggle.addEventListener('click', () => {
+        state.pluginsCollapsed = !state.pluginsCollapsed;
+        renderCollapsibleSections();
+      });
+      els.archivedSearch.addEventListener('input', renderArchived);
+      els.archivedSync.addEventListener('click', () => handleArchiveAction());
+      els.archivedRefresh.addEventListener('click', async () => {
+        els.archivedRefresh.disabled = true;
+        const pending = state.archiveRequest;
+        try {
+          await refreshArchived();
+          if (!pending) archiveFeedback('已刷新本地缓存。', 'ok');
+        } catch (err) {
+          archiveFeedback(`刷新本地缓存失败：${err.message}`, 'err');
+        } finally {
+          els.archivedRefresh.disabled = false;
+        }
+      });
+      els.archivedList.addEventListener('click', (ev) => {
+        const button = ev.target.closest('[data-archive-id]');
+        if (!button) return;
+        const item = state.archived.items.find((entry) => entry.id === button.dataset.archiveId);
+        if (item) void handleArchiveAction(item);
+      });
+      els.noticeClose.addEventListener('click', hideNotice);
+      els.btnRefreshLocal.addEventListener('click', () => handleRefresh(false));
+      els.btnCheckRemote.addEventListener('click', () => handleRefresh(true));
+      els.btnZhDownload.addEventListener('click', handleZhDownload);
+      els.btnZhApply.addEventListener('click', () => handleZhQueue('localize'));
+      els.btnZhRestore.addEventListener('click', () => {
+        if (!state.restoreConfirmArmed) {
+          state.restoreConfirmArmed = true;
+          els.btnZhRestore.textContent = '确认排队还原英文？(再点一次)';
+          els.btnZhRestore.className = 'btn btn-danger';
+          state.restoreConfirmTimer = setTimeout(disarmRestoreConfirm, 4500);
+          return;
+        }
+        handleZhQueue('restore');
+      });
+      els.btnAddPlugin.addEventListener('click', () => {
+        if (state.editorOpen && !state.editorEditMode) closePluginEditor();
+        else openPluginEditor({ branch: 'main', updater: { type: 'git_pull' }, versionSource: { type: 'json', field: 'version' } }, false);
+      });
+      els.btnUpdateAll.addEventListener('click', () => handlePluginUpdate('all'));
+      els.btnFixCdp.addEventListener('click', handleFixCdp);
+      els.btnResSnap.addEventListener('click', handleResourceSnapshot);
+      els.btnEdClose.addEventListener('click', closePluginEditor);
+      els.btnEdCancel.addEventListener('click', closePluginEditor);
+      els.btnEdProbe.addEventListener('click', handleProbePlugin);
+      els.btnEdSave.addEventListener('click', handleSavePlugin);
+      els.edUpdaterType.addEventListener('change', syncEditorFieldVisibility);
+      els.edConfirm.addEventListener('change', syncEditorFieldVisibility);
+      els.edPatchProtected.addEventListener('change', syncEditorFieldVisibility);
+      els.btnLogToggle.addEventListener('click', () => { state.logCollapsed = !state.logCollapsed; renderLogs(); });
+      els.btnLogClear.addEventListener('click', () => { state.logs = []; renderLogs(); });
+
+      // ---------- MCP App 2026-01-26 握手 ----------
+      window.addEventListener('message', (ev) => {
+        if (ev.source !== window.parent || (parentOrigin !== '*' && ev.origin !== parentOrigin)) return;
+        const msg = ev.data;
+        if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+        if (msg.id === INIT_ID && !msg.method) {
+          if (ev.origin && ev.origin !== 'null') parentOrigin = ev.origin;
+          hostInitialized = true;
+          canSendMessage = Boolean(msg.result && msg.result.hostCapabilities && msg.result.hostCapabilities.message);
+          renderArchived();
+          if (msg.result && msg.result.hostContext) applyHostContext(msg.result.hostContext);
+          postToHost({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+          notifySize();
+          setTimeout(() => {
+            if (!receivedInitialToolResult && !state.status && !state.busy) void handleRefresh(false);
+          }, 300);
+          return;
+        }
+
+        if (msg.id !== undefined && !msg.method && pendingCalls.has(msg.id)) {
+          const entry = pendingCalls.get(msg.id);
+          pendingCalls.delete(msg.id);
+          clearTimeout(entry.timer);
+          if (msg.error) entry.reject(new Error(msg.error.message || 'MCP 调用错误'));
+          else entry.resolve(msg.result);
+          return;
+        }
+
+        if (msg.id !== undefined && msg.method) {
+          postToHost({ jsonrpc: '2.0', id: msg.id, result: {} });
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/host-context-changed') {
+          applyHostContext(msg.params);
+          return;
+        }
+
+        if (msg.method === 'ui/notifications/tool-result') {
+          const sc = msg.params && (msg.params.structuredContent || msg.params.result?.structuredContent);
+          if (!sc) return;
+          if (sc.viewMode === 'archived') setViewMode('archived');
+          const status = sc.host ? sc : sc.status;
+          if (status?.host) {
+            receivedInitialToolResult = true;
+            state.status = status;
+            if (sc.archived) state.status.archived = sc.archived;
+            renderStatus();
+          } else if (sc.archived) {
+            updateArchived(sc.archived);
+          }
+        }
+      });
+
+      if (typeof ResizeObserver === 'function') {
+        const ro = new ResizeObserver(() => notifySize());
+        ro.observe(document.body);
+      }
+
+      renderArchived();
+      renderCollapsibleSections();
+      if (IS_EMBEDDED) {
+        postToHost({
+          jsonrpc: '2.0',
+          id: INIT_ID,
+          method: 'ui/initialize',
+          params: {
+            appInfo: { name: 'agy-toolbox', version: '1.3.0' },
+            appCapabilities: { availableDisplayModes: ['inline'] },
+            protocolVersion: PROTOCOL_VERSION
+          }
+        });
+      } else {
+        showNotice('info', '当前为独立浏览器预览模式；在 Antigravity 左侧栏或右侧辅助栏打开后即可实时操作。');
+        state.status = {
+          checkedAt: new Date().toISOString(),
+          checkRemote: false,
+          hiddenAutoIds: [],
+          host: { version: '2.40.0', localized: true, asarSizeMB: 9.28, hashShort: '76c11f994457', matchesStagedReady: true },
+          backup: { exists: true, version: '2.40.0', sizeMB: 7.28, matchesHostVersion: true, isOriginalEnglish: true },
+          stagedZh: { exists: true, version: '2.40.0', sizeMB: 9.28, matchesHostVersion: true, hashShort: '76c11f994457' },
+          zhRemote: null,
+          pendingQueue: null,
+          lastApply: null,
+          cdp: { activePort: '55378', allReady: true, shortcuts: [] },
+          plugins: []
+        };
+        renderStatus();
+      }
+    })();
+  </script>
+</body>
+</html>

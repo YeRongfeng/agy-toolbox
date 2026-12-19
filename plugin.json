@@ -1,0 +1,14 @@
+{
+  "name": "agy-toolbox",
+  "displayName": "AGY 维护中心",
+  "description": "零依赖维护面板，支持搜索与恢复已归档会话、中文汉化下载与排队替换、插件注册与自动发现、一键更新、CDP 快捷方式修复和进程内存快检。",
+  "version": "1.3.0",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 AGY 维护中心面板",
+    "同步已归档会话并打开恢复面板",
+    "检查中文汉化与所有已注册/自动发现插件有没有新版本",
+    "把一个新的开源插件加入 AGY 维护中心注册表",
+    "查看当前 Antigravity 内存与进程快照"
+  ]
+}

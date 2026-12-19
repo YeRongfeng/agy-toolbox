@@ -1,0 +1,22 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Runtime & local plugin data
+node_modules/
+*.log
+*.tmp
+.env
+.env.*
+registry.json
+archived-cache.json
+pending-apply.json
+last-apply-result.json
+apply-on-exit.ps1
+apply-on-exit.vbs
+apply-on-exit.log

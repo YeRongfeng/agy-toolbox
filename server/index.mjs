@@ -8,12 +8,22 @@ import readline from 'node:readline';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const PLUGIN_ROOT_DIR = path.resolve(__dirname, '..');
 const APP_URI = 'ui://agy-toolbox/app.html';
-const SERVER_INFO = { name: 'agy-toolbox', version: '1.3.0' };
+const SERVER_INFO = { name: 'agy-toolbox', version: '1.4.0' };
 
 const HOME = os.homedir();
 const LOCAL_APPDATA = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
 const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
+
+function isValidDirPath(val) {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  // 拒绝未展开的 ${PLUGIN_DATA} / %VAR% 模板字符串
+  if (/\$\{[^}]*\}|\$\{|%[^%]+%/.test(trimmed)) return false;
+  return true;
+}
 
 const AGY_DIR = path.join(LOCAL_APPDATA, 'Programs', 'antigravity');
 const AGY_EXE = path.join(AGY_DIR, 'Antigravity.exe');
@@ -22,17 +32,30 @@ const ASAR_PATH = path.join(AGY_RES_DIR, 'app.asar');
 const ASAR_BAK_PATH = path.join(AGY_RES_DIR, 'app.asar.bak');
 const CDP_PORT_FILE = path.join(APPDATA, 'Antigravity', 'DevToolsActivePort');
 
-const GEMINI_DIR = path.join(HOME, '.gemini');
+const GEMINI_DIR = isValidDirPath(process.env.GEMINI_HOME)
+  ? path.resolve(process.env.GEMINI_HOME.trim())
+  : path.join(HOME, '.gemini');
 const PLUGINS_DIR = path.join(GEMINI_DIR, 'config', 'plugins');
 const GLOBAL_MCP_CONFIG = path.join(GEMINI_DIR, 'config', 'mcp_config.json');
 const ZH_DIR = path.join(HOME, 'Antigravity-Chinese-Localization');
-const CAPSULE_REPO_DIR = path.join(HOME, 'agy-capsule');
 
 const DATA_DIR = (() => {
   const arg = process.argv.find((a) => a.startsWith('--data-dir='));
-  const dir = arg ? arg.slice('--data-dir='.length) : path.join(GEMINI_DIR, 'antigravity', 'plugin_data', 'agy-toolbox');
-  fs.mkdirSync(dir, { recursive: true });
-  return dir;
+  const argVal = arg ? arg.slice('--data-dir='.length) : '';
+  const envVal = process.env.PLUGIN_DATA || '';
+  const candidates = [
+    isValidDirPath(argVal) ? argVal.trim() : null,
+    isValidDirPath(envVal) ? envVal.trim() : null,
+    path.join(GEMINI_DIR, 'antigravity', 'plugin_data', 'agy-toolbox'),
+    path.join(os.tmpdir(), 'agy-toolbox-data')
+  ].filter(Boolean);
+  for (const dir of candidates) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      return dir;
+    } catch {}
+  }
+  return os.tmpdir();
 })();
 
 const REGISTRY_FILE = path.join(DATA_DIR, 'registry.json');
@@ -65,6 +88,8 @@ function buildDefaultRegistry() {
         id: 'agy-capsule',
         name: 'agy-capsule',
         role: '窗口内置底栏/侧栏 HUD',
+        suite: 'core',
+        optional: false,
         repo: 'Lumidarin/agy-capsule',
         branch: 'main',
         versionSource: {
@@ -94,6 +119,8 @@ function buildDefaultRegistry() {
         id: 'agy-memory',
         name: 'agy-memory',
         role: '跨会话轻量记忆黑板',
+        suite: 'core',
+        optional: false,
         repo: 'maxLWS/agy-memory',
         branch: 'main',
         versionSource: {
@@ -117,6 +144,8 @@ function buildDefaultRegistry() {
         id: 'context-mode',
         name: 'context-mode',
         role: '单会话防上下文膨胀',
+        suite: 'core',
+        optional: false,
         repo: 'Domush/antigravity-plugin-context-mode',
         branch: 'main',
         versionSource: {
@@ -134,6 +163,41 @@ function buildDefaultRegistry() {
             cwd: '{repoDir}'
           }
         }
+      },
+      {
+        id: 'codex-castor',
+        name: 'codex-castor',
+        role: 'Codex 异步编排与监控（可选，需 Python 与 Codex CLI）',
+        suite: 'optional',
+        optional: true,
+        repo: 'JAY201368/codex-castor',
+        branch: 'main',
+        versionSource: {
+          type: 'regex',
+          localFile: '~/.gemini/config/codex-castor/server.py',
+          remoteFile: 'mcp/server.py',
+          pattern: 'SERVER_VERSION\\s*=\\s*["\']([^"\']+)["\']'
+        },
+        updater: {
+          type: 'clone_and_run',
+          postCommands: [
+            {
+              file: '{pythonFromMcp:codex-castor}',
+              args: [
+                '{repoDir}/scripts/install.py',
+                '--python', '{pythonFromMcp:codex-castor}',
+                '--codex-bin', '{existingEnvFromMcp:codex-castor:CODEX_BIN}'
+              ]
+            }
+          ],
+          verifyCommand: {
+            file: '{pythonFromMcp:codex-castor}',
+            args: ['{repoDir}/scripts/doctor.py']
+          },
+          confirmBeforeUpdate: true,
+          confirmWarning: '将拉取上游官方版 codex-castor 并运行安装与自检脚本（需本机已安装 Python 与 Codex CLI）；请确认当前没有正在运行的 Codex 任务，完成后刷新 MCP 生效。',
+          excludeFromUpdateAll: true
+        }
       }
     ]
   };
@@ -143,11 +207,13 @@ function buildDefaultRegistry() {
 
 function execFileAsync(file, args, opts = {}) {
   return new Promise((resolve) => {
+    const mergedEnv = opts.env ? { ...process.env, ...opts.env } : process.env;
     execFile(file, args, {
       windowsHide: true,
       maxBuffer: 4 * 1024 * 1024,
       timeout: opts.timeout ?? 60000,
-      cwd: opts.cwd
+      cwd: opts.cwd,
+      env: mergedEnv
     }, (error, stdout, stderr) => {
       resolve({
         ok: !error,
@@ -158,6 +224,53 @@ function execFileAsync(file, args, opts = {}) {
       });
     });
   });
+}
+
+function hasExecutableOnPath(names) {
+  const pathEnv = process.env.PATH || process.env.Path || '';
+  const dirs = pathEnv.split(path.delimiter).filter(Boolean);
+  for (const dir of dirs) {
+    for (const name of names) {
+      try {
+        const full = path.join(dir, name);
+        if (fs.existsSync(full) && fs.statSync(full).isFile()) return full;
+      } catch {}
+    }
+  }
+  return null;
+}
+
+function resolveNodeRuntime() {
+  const onPath = hasExecutableOnPath(process.platform === 'win32' ? ['node.exe', 'node.cmd'] : ['node']);
+  if (onPath) return { file: onPath, env: null };
+  // Antigravity 客户端通过 agy-node.cmd / ELECTRON_RUN_AS_NODE=1 启动时，直接复用当前 Node/Electron 解释器
+  return { file: process.execPath, env: { ELECTRON_RUN_AS_NODE: '1' } };
+}
+
+function findAgyCli() {
+  const onPath = hasExecutableOnPath(process.platform === 'win32' ? ['agy.exe', 'agy.cmd'] : ['agy']);
+  if (onPath) return onPath;
+  const fallback = path.join(LOCAL_APPDATA, 'agy', 'bin', 'agy.exe');
+  if (fs.existsSync(fallback)) return fallback;
+  return null;
+}
+
+async function tryEnableAgyPlugin(pluginId, logs) {
+  const manifestPath = path.join(PLUGINS_DIR, pluginId, 'plugin.json');
+  if (!fs.existsSync(manifestPath)) return { attempted: false, ok: false };
+  const agyBin = findAgyCli();
+  if (!agyBin) {
+    logs.push(`提示：未检测到 agy CLI，请在 Antigravity 的 Plugins 面板中确认启用「${pluginId}」。`);
+    return { attempted: false, ok: false };
+  }
+  const r = await execFileAsync(agyBin, ['plugin', 'enable', pluginId], { timeout: 15000 });
+  if (r.ok) {
+    logs.push(`已自动启用插件：agy plugin enable ${pluginId}`);
+  } else {
+    const detail = (r.stderr || r.stdout || r.error || '').trim();
+    logs.push(`提示：自动启用「${pluginId}」未完成（${detail || '可稍后在 Plugins 面板手动开启'}）。`);
+  }
+  return { attempted: true, ok: r.ok };
 }
 
 function readJsonSafe(p) {
@@ -308,8 +421,14 @@ function resolveCommandSpec(spec, ctx = {}) {
       timeout: spec.timeout ?? 90000
     };
   }
-  const file = resolveTemplateString(spec.file || '', ctx);
+  let file = resolveTemplateString(spec.file || '', ctx);
   if (!file) return null;
+  let extraEnv = spec.env && typeof spec.env === 'object' ? { ...spec.env } : null;
+  if (/^node(\.exe)?$/i.test(file.trim())) {
+    const rt = resolveNodeRuntime();
+    file = rt.file;
+    if (rt.env) extraEnv = { ...(extraEnv || {}), ...rt.env };
+  }
   const rawArgs = Array.isArray(spec.args) ? spec.args : [];
   const args = [];
   for (let i = 0; i < rawArgs.length; i++) {
@@ -332,7 +451,8 @@ function resolveCommandSpec(spec, ctx = {}) {
     file,
     args,
     cwd: spec.cwd ? expandPath(spec.cwd, ctx) : undefined,
-    timeout: spec.timeout ?? 90000
+    timeout: spec.timeout ?? 90000,
+    env: extraEnv
   };
 }
 
@@ -626,13 +746,13 @@ $paths = @('${SHORTCUTS[0].replace(/'/g, "''")}', '${SHORTCUTS[1].replace(/'/g, 
 $out = foreach ($p in $paths) {
   if (Test-Path -LiteralPath $p) {
     $l = $sh.CreateShortcut($p)
-    $args = [string]$l.Arguments
+    $linkArgs = [string]$l.Arguments
     [PSCustomObject]@{
       path = $p
       exists = $true
-      hasCdp = ($args -match '--remote-debugging-port')
-      loopbackOnly = ($args -match '--remote-debugging-address=127\\.0\\.0\\.1')
-      arguments = $args
+      hasCdp = ($linkArgs -match '--remote-debugging-port')
+      loopbackOnly = ($linkArgs -match '--remote-debugging-address=127\\.0\\.0\\.1')
+      arguments = $linkArgs
     }
   } else {
     [PSCustomObject]@{ path = $p; exists = $false; hasCdp = $false; loopbackOnly = $false; arguments = '' }
@@ -657,6 +777,16 @@ function loadRegistry() {
     saveRegistry(reg);
   }
   if (!Array.isArray(reg.hiddenAutoIds)) reg.hiddenAutoIds = [];
+  const defaultMeta = new Map(buildDefaultRegistry().plugins.map((p) => [p.id, { suite: p.suite, optional: Boolean(p.optional) }]));
+  reg.plugins = reg.plugins.map((p) => {
+    const dm = defaultMeta.get(String(p?.id || '').toLowerCase());
+    if (!dm) return p;
+    return {
+      ...p,
+      suite: p.suite || dm.suite,
+      optional: typeof p.optional === 'boolean' ? p.optional : dm.optional
+    };
+  });
   return reg;
 }
 
@@ -677,12 +807,17 @@ function sanitizePluginEntry(input) {
   if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(rawId)) {
     throw new Error('插件 id 仅允许小写字母、数字、点、横线或下划线（如 my-plugin）');
   }
-  if (rawId === 'agy-toolbox' || rawId === 'all') {
+  if (rawId === 'agy-toolbox' || rawId === 'all' || rawId === 'suite') {
     throw new Error(`插件 id 不能使用保留名 "${rawId}"`);
   }
 
   const name = String(input.name || rawId).trim();
   const role = String(input.role || '').trim() || '自定义托管插件';
+  const rawSuite = String(input.suite || '').trim().toLowerCase();
+  const suite = (rawSuite === 'core' || rawSuite === 'optional' || rawSuite === 'custom')
+    ? rawSuite
+    : (input.optional ? 'optional' : undefined);
+  const optional = typeof input.optional === 'boolean' ? input.optional : (suite === 'optional' ? true : undefined);
   const repo = normalizeGitHubRepo(input.repo) || null;
   const branch = String(input.branch || 'main').trim() || 'main';
 
@@ -734,53 +869,158 @@ function sanitizePluginEntry(input) {
     throw new Error('clone_and_run 策略必须提供有效的 GitHub repo（如 owner/repo）');
   }
 
-  return { id: rawId, name, role, repo, branch, versionSource, updater };
+  const out = { id: rawId, name, role, repo, branch, versionSource, updater };
+  if (suite) out.suite = suite;
+  if (typeof optional === 'boolean') out.optional = optional;
+  return out;
+}
+
+function inferLocalDirFromMcpEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const candidates = [];
+  if (Array.isArray(entry.args)) {
+    for (const arg of entry.args) {
+      if (typeof arg !== 'string') continue;
+      const trimmed = arg.trim();
+      if (!trimmed || trimmed.startsWith('-')) continue;
+      if (path.isAbsolute(trimmed) || trimmed.startsWith('~/') || trimmed.startsWith('~\\')) {
+        candidates.push(expandPath(trimmed));
+      }
+    }
+  }
+  if (typeof entry.command === 'string' && (path.isAbsolute(entry.command) || entry.command.startsWith('~/') || entry.command.startsWith('~\\'))) {
+    candidates.push(expandPath(entry.command));
+  }
+  for (const cand of candidates) {
+    try {
+      if (!fs.existsSync(cand)) continue;
+      const st = fs.statSync(cand);
+      const dir = st.isDirectory() ? cand : path.dirname(cand);
+      // 跳过纯解释器目录（如 python.exe / node.exe 所在目录），仅识别脚本/插件目录
+      if (fs.existsSync(path.join(dir, 'plugin.json')) || fs.existsSync(path.join(dir, 'package.json')) || fs.existsSync(path.join(dir, '.git')) || fs.existsSync(path.join(dir, 'server.py')) || fs.existsSync(path.join(dir, 'server.js')) || fs.existsSync(path.join(dir, 'index.mjs'))) {
+        return { dir, entryFile: st.isFile() ? cand : '' };
+      }
+      const parent = path.dirname(dir);
+      if (parent && parent !== dir && (fs.existsSync(path.join(parent, 'plugin.json')) || fs.existsSync(path.join(parent, 'package.json')) || fs.existsSync(path.join(parent, '.git')))) {
+        return { dir: parent, entryFile: st.isFile() ? cand : '' };
+      }
+      if (st.isFile() && /\.(mjs|cjs|js|py|exe)$/i.test(cand) && !/^(node|python|python3|powershell|cmd)(\.exe)?$/i.test(path.basename(cand))) {
+        return { dir, entryFile: cand };
+      }
+    } catch {}
+  }
+  return null;
 }
 
 async function discoverAutoPlugins(registry) {
   const registeredIds = new Set((registry.plugins || []).map((p) => p.id.toLowerCase()));
   const hiddenIds = new Set((registry.hiddenAutoIds || []).map((x) => String(x).toLowerCase()));
+  const seenIds = new Set([...registeredIds, ...hiddenIds]);
   const discovered = [];
+  const selfRootNorm = path.resolve(PLUGIN_ROOT_DIR).toLowerCase();
 
-  if (!fs.existsSync(PLUGINS_DIR)) return discovered;
-  const dirs = fs.readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory());
+  // 1. 扫描 ~/.gemini/config/plugins/*（按真实路径精确防自发现，兼容 ZIP 解压成 agy-toolbox-main）
+  if (fs.existsSync(PLUGINS_DIR)) {
+    const dirs = fs.readdirSync(PLUGINS_DIR, { withFileTypes: true }).filter((d) => d.isDirectory());
 
-  for (const d of dirs) {
-    const id = d.name.toLowerCase();
-    if (id === 'agy-toolbox' || registeredIds.has(id) || hiddenIds.has(id)) continue;
-    const fullDir = path.join(PLUGINS_DIR, d.name);
-    const manifestPath = path.join(fullDir, 'plugin.json');
-    const manifest = readJsonSafe(manifestPath);
-    const hasGit = fs.existsSync(path.join(fullDir, '.git'));
-    if (!manifest && !hasGit) continue;
+    for (const d of dirs) {
+      const id = d.name.toLowerCase();
+      const fullDir = path.join(PLUGINS_DIR, d.name);
+      if (path.resolve(fullDir).toLowerCase() === selfRootNorm) continue;
+      if (id === 'agy-toolbox' || seenIds.has(id)) continue;
+      const manifestPath = path.join(fullDir, 'plugin.json');
+      const manifest = readJsonSafe(manifestPath);
+      if (String(manifest?.name || '').trim().toLowerCase() === 'agy-toolbox') continue;
+      const hasGit = fs.existsSync(path.join(fullDir, '.git'));
+      if (!manifest && !hasGit) continue;
 
-    let repo = normalizeGitHubRepo(manifest?.repository);
-    let branch = 'main';
-    if (hasGit) {
-      const origin = await readGitOrigin(fullDir);
-      repo = normalizeGitHubRepo(origin) || repo;
-      branch = await readGitBranch(fullDir);
+      let repo = normalizeGitHubRepo(manifest?.repository);
+      let branch = 'main';
+      if (hasGit) {
+        const origin = await readGitOrigin(fullDir);
+        repo = normalizeGitHubRepo(origin) || repo;
+        branch = await readGitBranch(fullDir);
+      }
+
+      const desc = String(manifest?.description || '').trim();
+      seenIds.add(id);
+      discovered.push({
+        id,
+        name: String(manifest?.displayName || manifest?.name || d.name),
+        role: desc ? (desc.length > 44 ? desc.slice(0, 44) + '…' : desc) : '本地自动发现插件',
+        repo,
+        branch,
+        source: 'auto',
+        autoKind: 'plugin_dir',
+        versionSource: {
+          type: manifest ? 'json' : 'git_sha',
+          localFile: manifest ? path.join(fullDir, 'plugin.json') : '',
+          remoteFile: manifest ? 'plugin.json' : '',
+          field: 'version'
+        },
+        updater: hasGit
+          ? { type: 'git_pull', repoDir: fullDir }
+          : { type: 'readonly' }
+      });
     }
-
-    const desc = String(manifest?.description || '').trim();
-    discovered.push({
-      id,
-      name: String(manifest?.displayName || manifest?.name || d.name),
-      role: desc ? (desc.length > 44 ? desc.slice(0, 44) + '…' : desc) : '本地自动发现插件',
-      repo,
-      branch,
-      source: 'auto',
-      versionSource: {
-        type: manifest ? 'json' : 'git_sha',
-        localFile: manifest ? `~/.gemini/config/plugins/${d.name}/plugin.json` : '',
-        remoteFile: manifest ? 'plugin.json' : '',
-        field: 'version'
-      },
-      updater: hasGit
-        ? { type: 'git_pull', repoDir: `~/.gemini/config/plugins/${d.name}` }
-        : { type: 'readonly' }
-    });
   }
+
+  // 2. 只读扫描全局 ~/.gemini/config/mcp_config.json（自动发现不在 plugins/ 目录下的本地/外部 MCP 服务，绝不泄露 headers/env 敏感值）
+  const globalMcp = readJsonSafe(GLOBAL_MCP_CONFIG);
+  const servers = globalMcp && typeof globalMcp.mcpServers === 'object' ? globalMcp.mcpServers : null;
+  if (servers) {
+    for (const [serverName, entry] of Object.entries(servers)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const id = String(serverName || '').trim().toLowerCase();
+      if (!id || id === 'agy-toolbox' || id === 'toolbox' || seenIds.has(id)) continue;
+
+      const isRemote = Boolean(entry.url || entry.serverUrl) && !entry.command;
+      const inferred = isRemote ? null : inferLocalDirFromMcpEntry(entry);
+      const localDir = inferred?.dir || '';
+      const hasGit = Boolean(localDir && fs.existsSync(path.join(localDir, '.git')));
+      const manifest = localDir ? (readJsonSafe(path.join(localDir, 'plugin.json')) || readJsonSafe(path.join(localDir, 'package.json'))) : null;
+
+      let repo = normalizeGitHubRepo(manifest?.repository);
+      let branch = 'main';
+      if (hasGit) {
+        const origin = await readGitOrigin(localDir);
+        repo = normalizeGitHubRepo(origin) || repo;
+        branch = await readGitBranch(localDir);
+      }
+
+      let localVersionFile = '';
+      let remoteVersionFile = '';
+      let versionType = 'git_sha';
+      if (localDir && fs.existsSync(path.join(localDir, 'plugin.json'))) {
+        localVersionFile = path.join(localDir, 'plugin.json');
+        remoteVersionFile = 'plugin.json';
+        versionType = 'json';
+      } else if (localDir && fs.existsSync(path.join(localDir, 'package.json'))) {
+        localVersionFile = path.join(localDir, 'package.json');
+        remoteVersionFile = 'package.json';
+        versionType = 'json';
+      }
+
+      seenIds.add(id);
+      discovered.push({
+        id,
+        name: String(manifest?.displayName || manifest?.name || serverName),
+        role: isRemote ? '全局远程 MCP 服务（只读监测）' : '全局 MCP 服务（自动发现）',
+        repo,
+        branch,
+        source: 'auto',
+        autoKind: 'global_mcp',
+        versionSource: {
+          type: versionType,
+          localFile: localVersionFile,
+          remoteFile: remoteVersionFile,
+          field: versionType === 'json' ? 'version' : undefined
+        },
+        updater: { type: 'readonly', ...(localDir ? { repoDir: localDir } : {}) }
+      });
+    }
+  }
+
   return discovered;
 }
 
@@ -809,14 +1049,24 @@ async function inspectPluginLocal(def) {
   }
 
   const localCommit = repoDir ? await readGitHead(repoDir) : null;
-  const installed = Boolean(fileExists || localCommit || fs.existsSync(pluginDir));
+  const installed = Boolean(
+    fileExists ||
+    localCommit ||
+    fs.existsSync(pluginDir) ||
+    def.autoKind === 'global_mcp'
+  );
   const updaterType = def.updater?.type || 'readonly';
   const patchProtected = Boolean(def.updater?.patchProtected);
+  const suite = def.suite || (def.optional ? 'optional' : 'custom');
+  const optional = Boolean(def.optional || suite === 'optional');
 
   return {
     id: def.id,
     name: def.name || def.id,
     role: def.role || '',
+    suite,
+    optional,
+    autoKind: def.autoKind || null,
     repo: def.repo || null,
     branch: def.branch || 'main',
     source: def.source || 'registry',
@@ -834,6 +1084,8 @@ async function inspectPluginLocal(def) {
       id: def.id,
       name: def.name,
       role: def.role,
+      suite: def.suite,
+      optional: def.optional,
       repo: def.repo,
       branch: def.branch || 'main',
       versionSource: def.versionSource,
@@ -974,7 +1226,7 @@ async function runSingleCommandSpec(spec, ctx, logs, label) {
   const cmd = resolveCommandSpec(spec, ctx);
   if (!cmd) return { ok: true, skipped: true };
   logs.push(`${label}: ${path.basename(cmd.file)} ${cmd.args.join(' ')}`);
-  const r = await execFileAsync(cmd.file, cmd.args, { cwd: cmd.cwd, timeout: cmd.timeout });
+  const r = await execFileAsync(cmd.file, cmd.args, { cwd: cmd.cwd, timeout: cmd.timeout, env: cmd.env || undefined });
   const combined = [r.stdout.trim(), r.stderr.trim()].filter(Boolean).join('\n');
   if (combined) logs.push(combined.slice(0, 1200));
   return { ok: r.ok, error: r.ok ? '' : (r.stderr.trim() || r.error || `退出码 ${r.code}`) };
@@ -1004,12 +1256,33 @@ async function runPluginUpdater(def) {
     const ctx = { repoDir, pluginDir };
 
     if (!fs.existsSync(path.join(repoDir, '.git'))) {
-      if (def.repo && !fs.existsSync(repoDir)) {
-        logs.push(`本地仓不存在，自动克隆 https://github.com/${def.repo}.git → ${repoDir}`);
+      if (def.repo) {
+        let backupDir = null;
+        if (fs.existsSync(repoDir)) {
+          backupDir = `${repoDir}.bak-${Date.now()}`;
+          logs.push(`检测到现有目录不含 .git，先安全备份 → ${backupDir}`);
+          try {
+            fs.renameSync(repoDir, backupDir);
+          } catch (err) {
+            return { id: def.id, ok: false, error: `备份旧目录失败：${err.message}`, logs };
+          }
+        }
+        fs.mkdirSync(path.dirname(repoDir), { recursive: true });
+        logs.push(`正在克隆 https://github.com/${def.repo}.git (${branch}) → ${repoDir}`);
         const cl = await execFileAsync('git', ['-c', 'http.sslBackend=schannel', 'clone', '-b', branch, `https://github.com/${def.repo}.git`, repoDir], { timeout: 90000 });
         if (!cl.ok) {
           logs.push((cl.stdout + '\n' + cl.stderr).trim());
+          if (backupDir && fs.existsSync(backupDir)) {
+            try {
+              if (fs.existsSync(repoDir)) fs.rmSync(repoDir, { recursive: true, force: true });
+              fs.renameSync(backupDir, repoDir);
+              logs.push('克隆失败，已自动还原原有目录。');
+            } catch {}
+          }
           return { id: def.id, ok: false, error: cl.stderr.trim() || 'git clone 失败', logs };
+        }
+        if (backupDir && fs.existsSync(backupDir)) {
+          try { fs.rmSync(backupDir, { recursive: true, force: true }); } catch {}
         }
       } else {
         return { id: def.id, ok: false, error: `未找到有效的 Git 仓库目录：${repoDir}`, logs };
@@ -1030,6 +1303,7 @@ async function runPluginUpdater(def) {
       const vRes = await runSingleCommandSpec(up.verifyCommand, ctx, logs, '运行自检');
       if (!vRes.ok) return { id: def.id, ok: false, error: `自检未通过：${vRes.error}`, logs };
     }
+    await tryEnableAgyPlugin(def.id, logs);
     return { id: def.id, ok: true, logs, error: '' };
   }
 
@@ -1056,6 +1330,7 @@ async function runPluginUpdater(def) {
         const vRes = await runSingleCommandSpec(up.verifyCommand, ctx, logs, '运行自检');
         if (!vRes.ok) throw new Error(`自检未通过：${vRes.error}`);
       }
+      await tryEnableAgyPlugin(def.id, logs);
       return { id: def.id, ok: true, logs, error: '' };
     } catch (err) {
       return { id: def.id, ok: false, error: err.message, logs };
@@ -1076,6 +1351,7 @@ async function runPluginUpdater(def) {
       const vRes = await runSingleCommandSpec(up.verifyCommand, ctx, logs, '运行自检');
       if (!vRes.ok) return { id: def.id, ok: false, error: `自检未通过：${vRes.error}`, logs };
     }
+    await tryEnableAgyPlugin(def.id, logs);
     return { id: def.id, ok: true, logs, error: '' };
   }
 
@@ -1084,25 +1360,51 @@ async function runPluginUpdater(def) {
 
 async function updatePlugin(id = 'all') {
   const { definitions } = await getMergedPluginDefinitions();
+  const mode = String(id || 'all').trim().toLowerCase();
   let targets = [];
   const skippedNotes = [];
 
-  if (id === 'all') {
-    for (const def of definitions) {
+  if (mode === 'suite') {
+    const inspected = await Promise.all(definitions.map(async (def) => ({ def, info: await inspectPluginLocal(def) })));
+    for (const { def, info } of inspected) {
+      if (info.suite !== 'core' || info.optional) continue;
+      if (info.installed) {
+        skippedNotes.push(`${def.name}（已安装）`);
+        continue;
+      }
+      if (!info.updatable) continue;
+      targets.push(def);
+    }
+    if (!targets.length) {
+      return {
+        ok: true,
+        results: [],
+        skipped: skippedNotes,
+        message: '核心推荐社区套件（agy-capsule、agy-memory、context-mode）均已安装。',
+        status: await getToolboxStatus({ checkRemote: false })
+      };
+    }
+  } else if (mode === 'all') {
+    const inspected = await Promise.all(definitions.map(async (def) => ({ def, info: await inspectPluginLocal(def) })));
+    for (const { def, info } of inspected) {
       const upType = def.updater?.type || 'readonly';
       if (def.updater?.patchProtected) {
         skippedNotes.push(`${def.name}（本地补丁保护，拒绝覆写）`);
         continue;
       }
       if (upType === 'readonly') continue;
-      if (def.updater?.excludeFromUpdateAll) {
-        skippedNotes.push(`${def.name}（已设防误伤保护，请单独点击更新）`);
+      if (def.updater?.excludeFromUpdateAll || info.optional) {
+        skippedNotes.push(`${def.name}（可选/独立更新，请单独操作）`);
+        continue;
+      }
+      if (!info.installed) {
+        skippedNotes.push(`${def.name}（未安装，请用「一键安装推荐套件」或单独安装）`);
         continue;
       }
       targets.push(def);
     }
   } else {
-    const found = definitions.find((d) => d.id === String(id).trim().toLowerCase());
+    const found = definitions.find((d) => d.id === mode);
     if (!found) {
       return {
         ok: false,
@@ -1122,14 +1424,15 @@ async function updatePlugin(id = 'all') {
   const allOk = results.length > 0 && results.every((r) => r.ok);
   const doneNames = targets.map((t) => t.name).join('、');
   const skipSuffix = skippedNotes.length ? `；已跳过：${skippedNotes.join('、')}` : '';
+  const verb = mode === 'suite' ? '安装' : '更新/安装';
 
   return {
     ok: allOk,
     results,
     skipped: skippedNotes,
     message: results.length === 0
-      ? '没有可执行一键更新的插件。'
-      : (allOk ? `已完成更新：${doneNames}${skipSuffix}。` : `部分插件更新失败，请查看下方日志${skipSuffix}。`),
+      ? `没有可执行${verb}的插件${skipSuffix}。`
+      : (allOk ? `已完成${verb}：${doneNames}${skipSuffix}。` : `部分插件${verb}失败，请查看下方日志${skipSuffix}。`),
     status: await getToolboxStatus({ checkRemote: false })
   };
 }
@@ -1647,16 +1950,138 @@ async function cancelApplyQueue() {
   };
 }
 
-async function fixCdpShortcuts() {
-  const script = path.join(CAPSULE_REPO_DIR, 'scripts', 'enable-cdp.ps1');
-  if (!fs.existsSync(script)) {
-    return { ok: false, error: `未找到快捷方式脚本：${script}` };
+async function fixCdpShortcuts({ shortcutDirs } = {}) {
+  const customDirs = Array.isArray(shortcutDirs)
+    ? shortcutDirs.map((d) => (typeof d === 'string' && d.trim() ? expandPath(d) : null)).filter(Boolean)
+    : [];
+  const dirsB64 = Buffer.from(JSON.stringify(customDirs), 'utf8').toString('base64');
+
+  const ps = `
+${PS_UTF8_PRELUDE}
+$ErrorActionPreference = 'Stop'
+$customDirs = @([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${dirsB64}')) | ConvertFrom-Json)
+if ($customDirs.Count -gt 0) {
+  $dirs = $customDirs
+} else {
+  $dirs = @(
+    [Environment]::GetFolderPath('Desktop'),
+    [Environment]::GetFolderPath('CommonDesktopDirectory'),
+    [Environment]::GetFolderPath('StartMenu'),
+    [Environment]::GetFolderPath('CommonStartMenu'),
+    (Join-Path $env:APPDATA 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar')
+  )
+}
+$dirs = @($dirs | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)
+
+$portPattern = '(^|\\s)--remote-debugging-port(=\\S*)?(?=\\s|$)'
+$addrAnyPattern = '(^|\\s)--remote-debugging-address(=|\\s|$)'
+function Test-NonLoopback([string]$arguments) {
+  $flags = [regex]::Matches($arguments, '(?i)(^|\\s)--remote-debugging-address(?=\\s|=|$)')
+  $vals = [regex]::Matches($arguments, '(?i)(^|\\s)--remote-debugging-address(?:=|\\s+)([^\\s]+)')
+  if ($flags.Count -ne $vals.Count) { return $true }
+  foreach ($m in $vals) {
+    $v = $m.Groups[2].Value.Trim([char[]]@([char]34, [char]39)).ToLowerInvariant()
+    if ($v -notin @('127.0.0.1', 'localhost', '::1', '[::1]')) { return $true }
   }
-  const r = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], { cwd: CAPSULE_REPO_DIR, timeout: 30000 });
+  return $false
+}
+
+$shell = New-Object -ComObject WScript.Shell
+$updated = [Collections.Generic.List[string]]::new()
+$unchanged = [Collections.Generic.List[string]]::new()
+$skippedUnsafe = [Collections.Generic.List[string]]::new()
+$errors = [Collections.Generic.List[string]]::new()
+$details = [Collections.Generic.List[object]]::new()
+
+foreach ($dir in $dirs) {
+  foreach ($file in Get-ChildItem -LiteralPath $dir -Recurse -Filter *.lnk -ErrorAction SilentlyContinue) {
+    try {
+      $link = $shell.CreateShortcut($file.FullName)
+      if (-not $link.TargetPath) { continue }
+      $leaf = Split-Path -Leaf $link.TargetPath
+      if ($leaf -ine 'Antigravity.exe') { continue }
+      $linkArgs = [string]$link.Arguments
+      $hasPort = ($linkArgs -match $portPattern)
+      $hasAddr = ($linkArgs -match $addrAnyPattern)
+      if (Test-NonLoopback $linkArgs) {
+        $skippedUnsafe.Add($file.FullName)
+        $details.Add([PSCustomObject]@{ path = $file.FullName; action = 'skipped_unsafe'; arguments = $linkArgs })
+        continue
+      }
+      if ($hasPort -and $hasAddr) {
+        $unchanged.Add($file.FullName)
+        $details.Add([PSCustomObject]@{ path = $file.FullName; action = 'unchanged'; arguments = $linkArgs })
+        continue
+      }
+      $next = $linkArgs.Trim()
+      if (-not $hasPort) { $next = ($next + ' --remote-debugging-port=0').Trim() }
+      if (-not $hasAddr) { $next = ($next + ' --remote-debugging-address=127.0.0.1').Trim() }
+      $link.Arguments = $next
+      $link.Save()
+      $updated.Add($file.FullName)
+      $details.Add([PSCustomObject]@{ path = $file.FullName; action = 'updated'; arguments = $next })
+    } catch {
+      $errors.Add("$($file.FullName): $($_.Exception.Message)")
+      $details.Add([PSCustomObject]@{ path = $file.FullName; action = 'error'; error = $_.Exception.Message })
+    }
+  }
+}
+
+[PSCustomObject]@{
+  found = $details.Count
+  updated = @($updated)
+  unchanged = @($unchanged)
+  skippedUnsafe = @($skippedUnsafe)
+  errors = @($errors)
+  details = @($details)
+} | ConvertTo-Json -Depth 4 -Compress
+`;
+  const r = await execFileAsync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { timeout: 25000 });
+  if (!r.ok || !r.stdout.trim()) {
+    return {
+      ok: false,
+      error: (r.stderr || r.error || '执行快捷方式检查脚本失败').trim(),
+      status: await getToolboxStatus({ checkRemote: false })
+    };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(r.stdout.trim().replace(/^\uFEFF/, ''));
+  } catch (err) {
+    return {
+      ok: false,
+      error: `解析快捷方式修复结果失败：${err.message}`,
+      output: r.stdout.trim(),
+      status: await getToolboxStatus({ checkRemote: false })
+    };
+  }
+  const found = Number(parsed.found || 0);
+  const updatedList = Array.isArray(parsed.updated) ? parsed.updated : [];
+  const unchangedList = Array.isArray(parsed.unchanged) ? parsed.unchanged : [];
+  const unsafeList = Array.isArray(parsed.skippedUnsafe) ? parsed.skippedUnsafe : [];
+  const errList = Array.isArray(parsed.errors) ? parsed.errors : [];
+
+  const summaryLines = [];
+  if (found === 0) {
+    summaryLines.push('未找到指向 Antigravity.exe 的快捷方式（.lnk）。');
+  } else {
+    if (updatedList.length) summaryLines.push(`已补齐本机回环 CDP 参数（${updatedList.length}）：${updatedList.join('；')}`);
+    if (unchangedList.length) summaryLines.push(`已就绪无需改动（${unchangedList.length}）：${unchangedList.join('；')}`);
+    if (unsafeList.length) summaryLines.push(`安全跳过非回环地址（${unsafeList.length}）：${unsafeList.join('；')}`);
+    if (errList.length) summaryLines.push(`写入失败（${errList.length}，公共目录可能需要管理员权限）：${errList.join('；')}`);
+  }
+  const ok = found > 0 && errList.length === 0;
   return {
-    ok: r.ok,
-    output: (r.stdout + '\n' + r.stderr).trim(),
-    status: await getToolboxStatus({ checkRemote: false })
+    ok,
+    found,
+    updated: updatedList,
+    unchanged: unchangedList,
+    skippedUnsafe: unsafeList,
+    errors: errList,
+    details: Array.isArray(parsed.details) ? parsed.details : [],
+    output: summaryLines.join('\n'),
+    error: ok ? '' : (summaryLines.join('；') || '未找到可修复的快捷方式'),
+    status: customDirs.length ? undefined : await getToolboxStatus({ checkRemote: false })
   };
 }
 
@@ -1816,12 +2241,12 @@ const TOOLS = [
   },
   {
     name: 'plugin_update',
-    title: '按声明式策略一键更新插件',
-    description: '根据注册表声明的更新驱动（git_pull / repo_pull_and_run / clone_and_run / command）更新指定插件 ID，并在配置了自检命令时自动运行自检；传 "all" 更新全部非保护插件。',
+    title: '按声明式策略一键安装或更新插件',
+    description: '根据注册表声明的策略一键安装或更新指定插件 ID（支持传 "suite" 一键安装未装的核心推荐社区套件，或传 "all" 更新全部已装非保护插件）。',
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: '插件 id（任意已注册或自动发现的插件 id），或 "all"' }
+        id: { type: 'string', description: '插件 id（任意已注册或自动发现的插件 id）、"suite"（安装未装核心推荐套件）或 "all"（更新全部已装插件）' }
       },
       required: ['id']
     },
@@ -1881,8 +2306,17 @@ const TOOLS = [
   {
     name: 'fix_cdp_shortcuts',
     title: '修复快捷方式 CDP 调试参数',
-    description: '检查并补齐桌面/开始菜单 Antigravity 快捷方式的仅本机回环调试参数。',
-    inputSchema: { type: 'object', properties: {} },
+    description: '内置原生检查并补齐桌面/开始菜单/任务栏 Antigravity 快捷方式的仅本机回环调试参数（零外部脚本依赖，自动保护非回环地址）。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        shortcutDirs: {
+          type: 'array',
+          items: { type: 'string' },
+          description: '可选：自定义要扫描的快捷方式目录列表（缺省扫描桌面、开始菜单与任务栏）'
+        }
+      }
+    },
     _meta: { ui: { visibility: ['app'] } }
   },
   {
@@ -1987,8 +2421,8 @@ async function handleToolCall(name, args = {}) {
       };
     }
     case 'fix_cdp_shortcuts': {
-      const res = await fixCdpShortcuts();
-      return { content: [{ type: 'text', text: res.ok ? '快捷方式已检查/更新' : res.error }], structuredContent: res, isError: !res.ok };
+      const res = await fixCdpShortcuts({ shortcutDirs: args.shortcutDirs });
+      return { content: [{ type: 'text', text: res.ok ? (res.output || '快捷方式已检查/更新') : res.error }], structuredContent: res, isError: !res.ok };
     }
     case 'resource_snapshot': {
       const res = await getResourceSnapshot();

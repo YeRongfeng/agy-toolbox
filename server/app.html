@@ -841,14 +841,15 @@
       </div>
     </section>
 
-    <!-- 卡片 2：接口化插件注册表与更新 -->
+    <!-- 卡片 2：接口化插件注册表与一键安装/更新 -->
     <section class="card toolbox-only" id="card-plugins" aria-labelledby="sec-plugins">
       <div class="card-head">
         <div class="card-title-wrap">
-          <h2 class="card-title" id="sec-plugins">插件注册表与一键更新</h2>
+          <h2 class="card-title" id="sec-plugins">插件注册表与一键安装/更新</h2>
           <span id="plugins-pill" class="pill pill-neutral">--</span>
         </div>
         <div class="toolbar">
+          <button class="btn btn-sm btn-primary" id="btn-install-suite" type="button" style="display:none;">一键安装推荐套件</button>
           <button class="btn btn-sm" id="btn-add-plugin" type="button">+ 添加插件</button>
           <button class="btn btn-sm btn-soft" id="btn-update-all" type="button">一键更新全部</button>
           <button class="btn btn-sm" id="btn-plugins-toggle" type="button" aria-expanded="false" aria-controls="plugins-body">展开</button>
@@ -975,7 +976,7 @@
       <div id="hidden-auto-slot"></div>
 
       <div class="footnote" id="registry-footnote">
-        自动扫描 ~/.gemini/config/plugins/ 并融合 registry.json 声明配置；拉取走 Windows 原生 schannel TLS 且免 GitHub API 匿名限流。
+        自动扫描 ~/.gemini/config/plugins/ 与全局 mcp_config.json 并融合 registry.json 声明配置；支持一键安装核心推荐社区套件，拉取走 Windows 原生 schannel TLS 且免 GitHub API 匿名限流。
       </div>
       </div>
     </section>
@@ -1068,7 +1069,11 @@
         logs: [],
         logCollapsed: false,
         archivedCollapsed: true,
-        pluginsCollapsed: true
+        pluginsCollapsed: true,
+        autoSyncedArchived: false,
+        userToggledArchived: false,
+        userToggledPlugins: false,
+        autoExpandedApplied: false
       };
 
       const $ = (id) => document.getElementById(id);
@@ -1082,6 +1087,7 @@
         archivedSync: $('btn-archived-sync'),
         pluginsBody: $('plugins-body'),
         btnPluginsToggle: $('btn-plugins-toggle'),
+        btnInstallSuite: $('btn-install-suite'),
         hostBadge: $('host-badge'),
         checkedAt: $('checked-at'),
         busyBar: $('busy-bar'),
@@ -1309,6 +1315,7 @@
         els.btnCheckRemote.disabled = busy;
         els.btnZhDownload.disabled = busy;
         els.btnAddPlugin.disabled = busy;
+        els.btnInstallSuite.disabled = busy;
         els.btnUpdateAll.disabled = busy;
         els.btnFixCdp.disabled = busy;
         els.btnResSnap.disabled = busy;
@@ -1460,6 +1467,16 @@
         $('view-title').textContent = mode === 'archived' ? '已归档会话恢复' : 'AGY 维护中心';
         els.btnView.textContent = mode === 'archived' ? '完整维护中心' : '已归档会话';
         renderCollapsibleSections();
+        maybeAutoSyncArchived();
+      }
+
+      function maybeAutoSyncArchived() {
+        if (!hostInitialized || !canSendMessage) return;
+        if (state.viewMode !== 'archived') return;
+        if (state.autoSyncedArchived || state.archiveRequest) return;
+        if (state.archived && state.archived.syncedAt) return;
+        state.autoSyncedArchived = true;
+        void handleArchiveAction();
       }
 
       function archiveFeedback(message, kind = 'info') {
@@ -1528,16 +1545,16 @@
 
       async function handleArchiveAction(item) {
         if (state.archiveRequest) return;
-        const syncText = '[agy-toolbox:archived-sync] 请通过官方 ConversationService 同步最新的已归档会话列表到 AGY 维护中心缓存并刷新「已归档会话」面板。';
+        const syncText = '[agy-toolbox:archived-sync] 请使用 agy-archived-conversations 技能通过官方 ConversationService 同步最新的已归档会话列表到 AGY 维护中心缓存并刷新「已归档会话」面板。';
         if (!canSendMessage) {
           const command = item
-            ? `请使用 conversations 技能将已归档会话 ${item.id}（${item.title}）取消归档恢复到侧栏，并同步 agy-toolbox 缓存。`
+            ? `[agy-toolbox:archived-unarchive] 请使用 agy-archived-conversations 技能通过官方 ConversationService 将已归档会话 ${item.id}（${item.title}）恢复到侧栏（archived: false），并同步 agy-toolbox 缓存。`
             : syncText;
           try {
             await copyText(command);
             archiveFeedback(item
               ? '已复制恢复指令，粘贴到任意对话发送即可；或从右上角「+ → 已归档会话」直接一键恢复。'
-              : '已复制同步指令，粘贴到任意对话发送即可。', 'ok');
+              : '已复制同步指令，粘贴到任意对话发送即可；或从右上角「+ → 已归档会话」打开辅助栏自动同步。', 'ok');
           } catch {
             archiveFeedback(`无法访问剪贴板，请手动复制：${command}`, 'err');
           }
@@ -1545,7 +1562,7 @@
         }
 
         const text = item
-          ? `[agy-toolbox:archived-unarchive] 请通过官方 ConversationService 将已归档会话 ${item.id}（${item.title}）恢复（archived: false），同步 AGY 维护中心归档缓存并刷新「已归档会话」面板。`
+          ? `[agy-toolbox:archived-unarchive] 请使用 agy-archived-conversations 技能通过官方 ConversationService 将已归档会话 ${item.id}（${item.title}）恢复（archived: false），同步 AGY 维护中心归档缓存并刷新「已归档会话」面板。`
           : syncText;
         const action = item ? '恢复' : '同步';
         const request = { id: item?.id, syncedAt: state.archived.syncedAt };
@@ -1691,12 +1708,34 @@
 
         // 插件列表渲染
         const plugins = Array.isArray(st.plugins) ? st.plugins : [];
+        const missingCore = plugins.filter((p) => p.suite === 'core' && !p.optional && !p.installed && p.updatable);
+        if (!state.autoExpandedApplied) {
+          state.autoExpandedApplied = true;
+          let needCollapseSync = false;
+          if (!state.userToggledPlugins && missingCore.length > 0) {
+            state.pluginsCollapsed = false;
+            needCollapseSync = true;
+          }
+          if (!state.userToggledArchived && !state.archived.syncedAt) {
+            state.archivedCollapsed = false;
+            needCollapseSync = true;
+          }
+          if (needCollapseSync) renderCollapsibleSections();
+        }
+        if (missingCore.length > 0) {
+          els.btnInstallSuite.style.display = '';
+          els.btnInstallSuite.textContent = `一键安装推荐套件 (${missingCore.length})`;
+        } else {
+          els.btnInstallSuite.style.display = 'none';
+        }
         const updateCount = plugins.filter((p) => p.remote && p.remote.ok && p.remote.hasUpdate).length;
         const managedCount = plugins.filter((p) => p.source === 'registry').length;
         const autoCount = plugins.length - managedCount;
         if (!st.checkRemote) {
-          els.pluginsPill.className = 'pill pill-neutral';
-          els.pluginsPill.textContent = `${managedCount} 托管${autoCount ? ` + ${autoCount} 自动发现` : ''}`;
+          els.pluginsPill.className = missingCore.length > 0 ? 'pill pill-warn' : 'pill pill-neutral';
+          els.pluginsPill.textContent = missingCore.length > 0
+            ? `${missingCore.length} 个推荐插件待安装`
+            : `${managedCount} 托管${autoCount ? ` + ${autoCount} 自动发现` : ''}`;
         } else if (updateCount > 0) {
           els.pluginsPill.className = 'pill pill-warn';
           els.pluginsPill.textContent = `${updateCount} 个可更新`;
@@ -1708,7 +1747,9 @@
         els.pluginList.innerHTML = plugins.map((p) => {
           let stateBadge = '';
           if (!p.installed) {
-            stateBadge = '<span class="pill pill-err">未安装</span>';
+            stateBadge = p.optional
+              ? '<span class="pill pill-neutral">未安装</span>'
+              : '<span class="pill pill-err">未安装</span>';
           } else if (p.remote) {
             if (!p.remote.ok) stateBadge = '<span class="pill pill-err">检查失败</span>';
             else if (p.remote.hasUpdate) stateBadge = '<span class="pill pill-warn">可更新</span>';
@@ -1719,11 +1760,16 @@
 
           const stratLabel = STRATEGY_LABEL[p.updaterType] || p.updaterType || '只读监测';
           const sourceBadge = p.source === 'auto'
-            ? '<span class="pill pill-accent">自动发现</span>'
+            ? `<span class="pill pill-accent">${p.autoKind === 'global_mcp' ? '全局 MCP' : '自动发现'}</span>`
             : `<span class="pill pill-neutral">${esc(stratLabel)}</span>`;
+          const suiteBadge = p.optional || p.suite === 'optional'
+            ? '<span class="pill pill-neutral" title="可选社区插件，不随默认推荐套件强制安装">可选</span>'
+            : (p.suite === 'core'
+              ? '<span class="pill pill-accent" title="核心推荐社区套件成员">核心推荐</span>'
+              : '');
           const guardBadge = p.patchProtected
             ? '<span class="pill pill-warn" title="已开启本地补丁保护，禁止直接覆写">本地补丁保护</span>'
-            : (p.excludeFromUpdateAll
+            : (p.excludeFromUpdateAll && !p.optional
               ? '<span class="pill pill-neutral" title="一键更新全部时自动跳过，需单独确认更新">独立更新</span>'
               : '');
 
@@ -1745,19 +1791,24 @@
             remoteInfo = ` · ${p.repo}`;
           }
 
+          const actionLabel = p.installed ? '更新' : '一键安装';
+          const actionCls = !p.installed
+            ? (p.optional ? 'btn-soft' : 'btn-primary')
+            : (p.remote?.hasUpdate ? 'btn-primary' : '');
           const updateBtnHtml = p.updatable
-            ? `<button class="btn btn-sm ${p.remote?.hasUpdate ? 'btn-primary' : ''}" type="button" data-action-btn="update-plugin" data-plugin-id="${esc(p.id)}">更新</button>`
+            ? `<button class="btn btn-sm ${actionCls}" type="button" data-action-btn="update-plugin" data-plugin-id="${esc(p.id)}">${actionLabel}</button>`
             : '';
           const configLabel = p.source === 'auto' ? '接管配置' : '配置';
           const removeLabel = p.source === 'auto' ? '隐藏' : '移除';
 
           let confirmSlot = '';
           if (state.confirmUpdateId === p.id) {
+            const verb = p.installed ? '更新' : '安装';
             confirmSlot = `
               <div class="inline-confirm">
-                <span>${esc(p.confirmWarning || `确认立即执行 ${p.name} 的更新脚本？`)}</span>
+                <span>${esc(p.confirmWarning || `确认立即执行 ${p.name} 的${verb}脚本？`)}</span>
                 <div class="toolbar">
-                  <button class="btn btn-xs btn-primary" type="button" data-action-btn="confirm-update" data-plugin-id="${esc(p.id)}">确认立即更新</button>
+                  <button class="btn btn-xs btn-primary" type="button" data-action-btn="confirm-update" data-plugin-id="${esc(p.id)}">确认立即${verb}</button>
                   <button class="btn btn-xs" type="button" data-action-btn="cancel-confirm">取消</button>
                 </div>
               </div>
@@ -1785,6 +1836,7 @@
                   <div class="plugin-name-row">
                     <span class="plugin-name">${esc(p.name)}</span>
                     ${stateBadge}
+                    ${suiteBadge}
                     ${sourceBadge}
                     ${guardBadge}
                     <span class="plugin-role">${esc(p.role)}</span>
@@ -2183,10 +2235,13 @@
 
       async function handlePluginUpdate(id) {
         disarmRestoreConfirm();
-        const label = id === 'all' ? '全部可更新插件' : id;
-        setBusy(true, `正在按声明策略更新 ${label}（schannel TLS + 自检）…`);
+        const isSuite = id === 'suite';
+        const label = isSuite ? '核心推荐社区套件' : (id === 'all' ? '全部已装插件' : id);
+        setBusy(true, isSuite
+          ? '正在一键拉取并安装推荐核心社区套件（agy-capsule / agy-memory / context-mode）…'
+          : `正在按声明策略安装/更新 ${label}（schannel TLS + 自检）…`);
         try {
-          const raw = await callTool('plugin_update', { id }, 180000);
+          const raw = await callTool('plugin_update', { id }, 240000);
           const data = unwrapResult(raw);
           if (data.status && data.status.host) {
             state.status = data.status;
@@ -2202,11 +2257,11 @@
           if (Array.isArray(data.skipped) && data.skipped.length) {
             lines.push(`已跳过：${data.skipped.join('、')}`);
           }
-          showNotice(data.ok ? 'ok' : 'warn', data.message || (data.ok ? '插件更新完成。' : '部分插件更新失败。'));
-          appendLog(`更新插件 (${label})`, lines);
+          showNotice(data.ok ? 'ok' : 'warn', data.message || (data.ok ? '操作完成。' : '部分插件安装/更新失败。'));
+          appendLog(`${isSuite ? '一键安装推荐套件' : '安装/更新插件'} (${label})`, lines);
         } catch (err) {
-          showNotice('err', `更新失败：${err.message}`);
-          appendLog(`更新插件 (${label}) 异常`, [err.message]);
+          showNotice('err', `操作失败：${err.message}`);
+          appendLog(`安装/更新插件 (${label}) 异常`, [err.message]);
         } finally {
           setBusy(false);
         }
@@ -2254,13 +2309,16 @@
       // ---------- 事件绑定 ----------
       els.btnView.addEventListener('click', () => setViewMode(state.viewMode === 'archived' ? 'toolbox' : 'archived'));
       els.btnArchivedToggle.addEventListener('click', () => {
+        state.userToggledArchived = true;
         state.archivedCollapsed = !state.archivedCollapsed;
         renderCollapsibleSections();
       });
       els.btnPluginsToggle.addEventListener('click', () => {
+        state.userToggledPlugins = true;
         state.pluginsCollapsed = !state.pluginsCollapsed;
         renderCollapsibleSections();
       });
+      els.btnInstallSuite.addEventListener('click', () => handlePluginUpdate('suite'));
       els.archivedSearch.addEventListener('input', renderArchived);
       els.archivedSync.addEventListener('click', () => handleArchiveAction());
       els.archivedRefresh.addEventListener('click', async () => {
@@ -2327,6 +2385,7 @@
           if (msg.result && msg.result.hostContext) applyHostContext(msg.result.hostContext);
           postToHost({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
           notifySize();
+          maybeAutoSyncArchived();
           setTimeout(() => {
             if (!receivedInitialToolResult && !state.status && !state.busy) void handleRefresh(false);
           }, 300);
@@ -2355,16 +2414,18 @@
         if (msg.method === 'ui/notifications/tool-result') {
           const sc = msg.params && (msg.params.structuredContent || msg.params.result?.structuredContent);
           if (!sc) return;
-          if (sc.viewMode === 'archived') setViewMode('archived');
           const status = sc.host ? sc : sc.status;
           if (status?.host) {
             receivedInitialToolResult = true;
             state.status = status;
             if (sc.archived) state.status.archived = sc.archived;
-            renderStatus();
+            if (state.status.archived) updateArchived(state.status.archived);
           } else if (sc.archived) {
             updateArchived(sc.archived);
           }
+          if (sc.viewMode === 'archived') setViewMode('archived');
+          if (status?.host) renderStatus();
+          maybeAutoSyncArchived();
         }
       });
 
@@ -2381,7 +2442,7 @@
           id: INIT_ID,
           method: 'ui/initialize',
           params: {
-            appInfo: { name: 'agy-toolbox', version: '1.3.0' },
+            appInfo: { name: 'agy-toolbox', version: '1.4.0' },
             appCapabilities: { availableDisplayModes: ['inline'] },
             protocolVersion: PROTOCOL_VERSION
           }

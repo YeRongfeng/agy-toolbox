@@ -3,8 +3,8 @@
     "SessionStart": [
       {
         "type": "command",
-        "command": "node ./hooks/session-check.mjs",
-        "timeout": 4
+        "command": "set \"AGY_HOOK_JS=var f=require('fs'),p=require('path'),o=require('os'),u=require('url'),e=process.env,h='',hit=0;try{h=o.homedir()}catch(x){}for(var d of[e.PLUGIN_ROOT,e.AGY_PLUGIN_ROOT,'.',e.GEMINI_HOME?p.join(e.GEMINI_HOME,'config','plugins','agy-toolbox'):'',h?p.join(h,'.gemini','config','plugins','agy-toolbox'):'',p.join('.agents','plugins','agy-toolbox')]){if(d){var s=p.resolve(d,'hooks','session-check.mjs');if(f.existsSync(s)&&f.existsSync(p.resolve(d,'plugin.json'))){hit=1;import(u.pathToFileURL(s).href).catch(function(){process.stdout.write('{}')});break;}}}if(hit===0)process.stdout.write('{}')\" & (where node >nul 2>&1 && node -e \"eval(process.env.AGY_HOOK_JS)\" || if exist \"%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe\" (set \"ELECTRON_RUN_AS_NODE=1\" & \"%LOCALAPPDATA%\\Programs\\antigravity\\Antigravity.exe\" -e \"eval(process.env.AGY_HOOK_JS)\") else if exist \"%APPDATA%\\Antigravity\\bin\\agy-node.cmd\" (call \"%APPDATA%\\Antigravity\\bin\\agy-node.cmd\" -e \"eval(process.env.AGY_HOOK_JS)\") else echo {})",
+        "timeout": 6
       }
     ]
   }

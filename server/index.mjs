@@ -104,7 +104,7 @@ function buildDefaultRegistry() {
           postCommands: [
             {
               file: 'powershell.exe',
-              args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '{repoDir}/scripts/manage-plugin.ps1', '-Action', 'install'],
+              args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '{repoDir}/scripts/manage-plugin.ps1', '-Action', 'install', '-PluginsDirectory', '{pluginsDir}'],
               cwd: '{repoDir}'
             },
             {
@@ -205,24 +205,46 @@ function buildDefaultRegistry() {
 
 // ---------------- Utility Helpers ----------------
 
+function quoteCmdArg(arg) {
+  const s = String(arg ?? '');
+  if (s === '') return '""';
+  if (!/[\s"&|<>^()!%*]/.test(s)) return s;
+  return '"' + s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+}
+
+function buildBatchCommandLine(file, args) {
+  const parts = [quoteCmdArg(file), ...(Array.isArray(args) ? args : []).map(quoteCmdArg)];
+  return `"${parts.join(' ')}"`;
+}
+
 function execFileAsync(file, args, opts = {}) {
   return new Promise((resolve) => {
     const mergedEnv = opts.env ? { ...process.env, ...opts.env } : process.env;
-    execFile(file, args, {
+    const isBatch = process.platform === 'win32' && /\.(cmd|bat)$/i.test(String(file || '').trim());
+    const targetFile = isBatch ? (process.env.ComSpec || 'cmd.exe') : file;
+    const targetArgs = isBatch ? ['/d', '/s', '/c', buildBatchCommandLine(file, args)] : (Array.isArray(args) ? args : []);
+    const execOpts = {
       windowsHide: true,
       maxBuffer: 4 * 1024 * 1024,
       timeout: opts.timeout ?? 60000,
       cwd: opts.cwd,
-      env: mergedEnv
-    }, (error, stdout, stderr) => {
-      resolve({
-        ok: !error,
-        code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
-        stdout: String(stdout || ''),
-        stderr: String(stderr || ''),
-        error: error ? error.message : ''
+      env: mergedEnv,
+      ...(isBatch ? { windowsVerbatimArguments: true } : {})
+    };
+    try {
+      execFile(targetFile, targetArgs, execOpts, (error, stdout, stderr) => {
+        resolve({
+          ok: !error,
+          code: error ? (typeof error.code === 'number' ? error.code : 1) : 0,
+          stdout: String(stdout || ''),
+          stderr: String(stderr || ''),
+          error: error ? error.message : ''
+        });
       });
-    });
+    } catch (syncErr) {
+      const msg = syncErr instanceof Error ? syncErr.message : String(syncErr);
+      resolve({ ok: false, code: 1, stdout: '', stderr: msg, error: msg });
+    }
   });
 }
 
@@ -1513,7 +1535,7 @@ async function probePluginSource({ repo: rawRepo, localDir: rawLocalDir } = {}) 
     }
 
     if (res.instMjs?.ok) detectedInstaller = { kind: 'node', cmd: { file: 'node', args: ['{repoDir}/scripts/install.mjs', 'install'] } };
-    else if (res.instPs1?.ok) detectedInstaller = { kind: 'ps1', cmd: { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '{repoDir}/scripts/manage-plugin.ps1', '-Action', 'install'], cwd: '{repoDir}' } };
+    else if (res.instPs1?.ok) detectedInstaller = { kind: 'ps1', cmd: { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '{repoDir}/scripts/manage-plugin.ps1', '-Action', 'install', '-PluginsDirectory', '{pluginsDir}'], cwd: '{repoDir}' } };
     else if (res.instPy?.ok) detectedInstaller = { kind: 'py', cmd: { file: 'python', args: ['{repoDir}/scripts/install.py'] } };
     else if (res.rootInstPs1?.ok) detectedInstaller = { kind: 'ps1', cmd: { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', '{repoDir}/install.ps1'], cwd: '{repoDir}' } };
   }
@@ -1959,7 +1981,9 @@ async function fixCdpShortcuts({ shortcutDirs } = {}) {
   const ps = `
 ${PS_UTF8_PRELUDE}
 $ErrorActionPreference = 'Stop'
-$customDirs = @([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${dirsB64}')) | ConvertFrom-Json)
+$parsedDirs = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${dirsB64}')) | ConvertFrom-Json
+$customDirs = @()
+foreach ($d in $parsedDirs) { if ($d) { $customDirs += [string]$d } }
 if ($customDirs.Count -gt 0) {
   $dirs = $customDirs
 } else {

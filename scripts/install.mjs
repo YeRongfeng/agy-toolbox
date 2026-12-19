@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import readline from 'node:readline';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -88,14 +88,38 @@ function findAgyCli() {
   return null;
 }
 
+function quoteCmdArg(arg) {
+  const s = String(arg ?? '');
+  if (s === '') return '""';
+  if (!/[\s"&|<>^()!%*]/.test(s)) return s;
+  return '"' + s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1') + '"';
+}
+
+function buildBatchCommandLine(file, args) {
+  const parts = [quoteCmdArg(file), ...(Array.isArray(args) ? args : []).map(quoteCmdArg)];
+  return `"${parts.join(' ')}"`;
+}
+
+function spawnCommandSync(file, args, options = {}) {
+  const isBatch = process.platform === 'win32' && /\.(cmd|bat)$/i.test(String(file || '').trim());
+  const targetFile = isBatch ? (process.env.ComSpec || 'cmd.exe') : file;
+  const targetArgs = isBatch ? ['/d', '/s', '/c', buildBatchCommandLine(file, args)] : (Array.isArray(args) ? args : []);
+  try {
+    return spawnSync(targetFile, targetArgs, {
+      encoding: 'utf8',
+      ...options,
+      ...(isBatch ? { windowsVerbatimArguments: true } : {})
+    });
+  } catch (err) {
+    return { status: 1, stdout: '', stderr: err instanceof Error ? err.message : String(err), error: err };
+  }
+}
+
 function tryAgy(args, timeout = 20000) {
   const bin = findAgyCli();
   if (!bin) return { found: false, status: -1, stdout: '', stderr: '' };
-  const isCmd = /\.cmd$/i.test(bin);
-  const res = spawnSync(bin, args, {
-    encoding: 'utf8',
+  const res = spawnCommandSync(bin, args, {
     timeout,
-    shell: isCmd,
     stdio: ['ignore', 'pipe', 'pipe']
   });
   return {
@@ -176,8 +200,7 @@ function parseArgs(argv) {
 }
 
 function runCmd(file, args, options = {}) {
-  const res = spawnSync(file, args, {
-    encoding: 'utf8',
+  const res = spawnCommandSync(file, args, {
     timeout: options.timeout ?? 120000,
     cwd: options.cwd,
     env: options.env || process.env,
@@ -369,9 +392,8 @@ function runDoctor(targetDir) {
         JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' }),
         JSON.stringify({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: 'ui://agy-toolbox/app.html' } })
       ].join('\n') + '\n';
-      const run = spawnSync(nodeRt.file, [serverEntry, `--data-dir=${tmpData}`], {
+      const run = spawnCommandSync(nodeRt.file, [serverEntry, `--data-dir=${tmpData}`], {
         input: rpcInput,
-        encoding: 'utf8',
         timeout: 15000,
         env: nodeRt.env
       });
